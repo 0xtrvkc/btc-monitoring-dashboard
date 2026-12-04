@@ -108,8 +108,10 @@ export function cycleMonths(M) {
       const e = Math.min(eWant, last, c.end);
       for (; iRun <= e; iRun++) if (fin(P[iRun])) hi = Math.max(hi, P[iRun]);
       if (!fin(P[s]) || !fin(P[e])) { cells.push(null); continue; }
+      let hiIn = -Infinity, loIn = Infinity;
+      for (let i = s; i <= e; i++) if (fin(P[i])) { hiIn = Math.max(hiIn, P[i]); loIn = Math.min(loIn, P[i]); }
       cells.push({
-        b, s, e, partial: e < eWant && e === last, stub: e < eWant && e < last, days: e - s, ret: P[e] / P[s] - 1, dd: P[e] / hi - 1, mult: P[e] / c.halvingPrice,
+        hiIn, loIn, b, s, e, partial: e < eWant && e === last, stub: e < eWant && e < last, days: e - s, ret: P[e] / P[s] - 1, dd: P[e] / hi - 1, mult: P[e] / c.halvingPrice,
         top: c.top && c.top.i >= s && c.top.i < eWant && c.top.i <= e, bottom: c.bottom && c.bottom.i >= s && c.bottom.i < eWant && c.bottom.i <= e,
       });
     }
