@@ -1,157 +1,191 @@
-BTC Cycle Monitor
-=================
-https://0xtrvkc.github.io/btc-monitoring-dashboard/
+# BTC Cycle Monitor
+
+**Live:** https://0xtrvkc.github.io/btc-monitoring-dashboard/
 
 Where is Bitcoin in its halving cycle? 17 on-chain, miner, trend and momentum
 indicators (MVRV, NUPL, MVRV-Z, LTH-MVRV, CVDD, Puell, Mayer, Pi Cycle, 2Y/4Y MA,
 AHR999, RSI, risk…), one composite, and an honest backtest of every one of them.
-Static site, no backend, no build step. Desktop-first (≥ 1280 px).
 
-Sibling of the MVRV dashboard: https://github.com/0xtrvkc/dynamic-btc-analytics-dashboard
-(same cycle rules — top = highest close ≤ 730 days after the halving, bottom =
-lowest close after that top, before the next halving).
+- Static site: no backend, no build step
+- Desktop-first (≥ 1280 px)
+- Sibling of the [MVRV dashboard](https://github.com/0xtrvkc/dynamic-btc-analytics-dashboard), with the same cycle rules:
+  - **Top** = highest close ≤ 730 days after the halving
+  - **Bottom** = lowest close after that top, before the next halving
 
+---
 
-VIEWS
------
-  Where am I?        The answer first: are we in the bottom / top zone (how many
-                     indicators agree), timing vs past bear markets, cycle position
-                     ring, Cycle Heat gauge, CoinTH's own checklists, price levels
-                     that would flip each indicator, same-day-in-past-cycles table,
-                     a tile per indicator.
-  Valuation zone     Port of the MVRV dashboard's tab, same rules: MVRV, price /
-                     200-week average and Mayer ranked vs their own last 4 years
-                     (cheapest 20% = Cheap, 5% = Very cheap; dearest 20% =
-                     Overheated), plus Cycle Heat. What the next 12 months looked
-                     like per zone (with episode counts), S1/S2/S3 scaled buying vs
-                     plain weekly DCA over rolling 4-year periods and per cycle —
-                     switchable to any of the four measures — and the tracked
-                     hypothesis registered 2026-11-22. A compact strip of the four
-                     gauges sits above every view.
-  Top & bottom zones Weekly zone map of every indicator since 2012, breadth (how many
-                     are in a zone each day), board with distance to each line.
-  Heatmaps           Seven large hoverable heat grids, each with "what it shows",
-                     "how to read it" and findings written from today's data:
-                     · What came next — every indicator × its 4-year percentile
-                       decile → median / % up / 10th / 90th pct BTC return over the
-                       next 30d–2y, Spearman ρ per row, episode counts, today ringed.
-                     · Cycle DNA — every indicator × 48 months after the halving
-                       (completed-cycle average, any single cycle, or live − average).
-                     · Monthly returns calendar + seasonality split by halving-year
-                       type (H, H+1, H+2, H−1).
-                     · Cycle months — drawdown from the cycle high / monthly return /
-                       × halving-day price, every cycle aligned to the halving.
-                     · How many independent signals — clustered correlation matrix of
-                       the indicators' percentiles (levels or 4-week changes) and the
-                       effective number of signals (eigenvalue participation ratio).
-                     · Buy year × sell year annualised return triangle.
-                     · Daily calendar — one row per year, one pixel per day, any
-                       indicator, halvings and cycle turns ticked.
-  Cycle overlay      Every cycle on one x-axis (% of the halving interval, or days
-                     since halving): the indicator panel above a BTC price panel
-                     indexed to the close of the day before each halving (1×, log).
-                     One crosshair reads every cycle. ▲ peak / ▼ bottom markers for
-                     the indicator AND price, plus a table of which turned first.
-                     Hover a cycle to highlight it, click to pin. Also on every
-                     indicator page.
-  Cycle clock        Polar chart per indicator: one clockwise turn per cycle
-                     (12 o'clock = halving), radius = value or 4-year percentile.
-                     Replay / scrub by day since halving, focus one cycle, small
-                     multiples of every indicator.
-  Cycle extremes     Lead & lag chart: did each indicator peak / bottom (or first
-                     flag its zone) before or after the price top / bottom, per cycle.
-                     Every indicator's ▲ peak and ▼ bottom per cycle, fitted across
-                     cycles (linear y = a·cycle + b, log y = a·ln(cycle) + b as in the
-                     MVRV dashboard, and exponential for ratio indicators) and
-                     projected to the next cycle, with the BTC price that projection
-                     implies today. Each cycle is re-predicted from earlier cycles
-                     only and compared with "same as last cycle". Plus zone days:
-                     share of each cycle spent in the bottom / top zone. Indicator
-                     pages get the full chart and a zone-days breakdown (named
-                     zones, conventional lines or 4y percentile, with avg price).
-  Predictions        Price and date of each cycle's top and bottom from 39 models
-                     (cost-basis anchors, anchor trends, drawdown, diminishing
-                     returns, analog days, timing) plus naive baselines, every one
-                     scored walk-forward on past cycles. Headline = median of all
-                     models (no winner-picking). Overview chart of every forecast
-                     box vs the actual turn, model leaderboards, forest plot,
-                     day-by-day replay, and a live track record that the daily job
-                     appends to data/forecasts.json (never recomputed).
-                     Monte Carlo card: 5,000 paths to the next halving from a
-                     phase-aligned block bootstrap of past cycles (30-day blocks
-                     taken from the same number of days after the top — or after
-                     the halving, before the top is final — scaled to today's
-                     1-year volatility), next to a driftless random walk. Fan
-                     chart, probability of trading through key levels, and a
-                     walk-forward test of whether the bands actually held.
-  Backtest           Every indicator × every completed top and bottom, four threshold
-                     methods, a fit map (walk-forward vs hindsight) and a verdict:
-                     Sharp · Correct · Overfit · Underfit (misses / loose), plus a
-                     robustness rerun that flags fragile verdicts.
-  Indicator pages    Price / indicator / percentile stacked with one crosshair,
-                     zone bands, conventional + fitted lines, cycle overlay, clock,
-                     per-cycle table, backtest by method.
+## Views
 
-  ⌘K jump anywhere · 1–9 views · 0 heatmaps · [ ] previous / next indicator · ↓ Summary = text export.
+| View | In one line |
+|---|---|
+| [Where am I?](#where-am-i) | Bottom / top zone right now, and how many indicators agree |
+| [Valuation zone](#valuation-zone) | Cheap / overheated vs the last 4 years, and what came next |
+| [Top & bottom zones](#top--bottom-zones) | Weekly zone map of every indicator since 2012 |
+| [Heatmaps](#heatmaps) | Seven big heat grids with written findings |
+| [Cycle overlay](#cycle-overlay) | Every cycle on one x-axis, indicator above price |
+| [Cycle clock](#cycle-clock) | One polar turn per cycle |
+| [Cycle extremes](#cycle-extremes) | Peaks / bottoms per cycle, fitted and projected |
+| [Predictions](#predictions) | 39 models for the next top / bottom, plus a Monte Carlo |
+| [Backtest](#backtest) | Did each indicator actually call past turns? |
+| [Indicator pages](#indicator-pages) | Everything about one indicator |
 
+**Shortcuts:** `⌘K` jump anywhere · `1`–`9` views · `0` heatmaps · `[` `]` previous / next indicator · ↓ Summary = text export
 
-TWO KINDS OF ZONE
------------------
-  Conventional  published thresholds (NUPL 0 / 0.75, MVRV 1 / 3.5 …). Chosen with
-                hindsight, so the backtest treats them as in-sample.
-  Adaptive      today's value ranked within the indicator's own last 4 years;
-                ≤ 10th percentile = bottom zone, ≥ 90th = top zone. Nothing fitted,
-                so it adapts as cycle peaks shrink.
-  Cycle Heat    average 4-year percentile of 13 indicators (NUPL is left out: it is
-                1 − 1/MVRV, so its rank is identical to MVRV's).
+### Where am I?
+The answer first.
+- Bottom / top zone, and how many indicators agree
+- Timing compared with past bear markets
+- Cycle position ring and Cycle Heat gauge
+- CoinTH's own checklists
+- Price levels that would flip each indicator
+- Same day in past cycles (table)
+- A tile per indicator
 
+### Valuation zone
+A port of the MVRV dashboard's tab, with the same rules.
+- **Measures:** MVRV, price / 200-week average and Mayer, each ranked against its own last 4 years, plus Cycle Heat
+- **Zones:** cheapest 20% = *Cheap*, cheapest 5% = *Very cheap*, dearest 20% = *Overheated*
+- **Next 12 months per zone**, with episode counts
+- **S1 / S2 / S3 scaled buying vs plain weekly DCA**, over rolling 4-year periods and per cycle, switchable between the four measures
+- The tracked hypothesis registered on 2026-11-22
+- A compact strip of the four gauges sits above every view
 
-BACKTEST
---------
-Each completed top/bottom is graded 0–3: Sharp (in zone within ±30d, first signal
-≤ 60d early) · Correct (≤ 1y early) · Early · Missed; a false alarm (> 180d from the
-turn) costs a grade. Methods: conventional, adaptive, walk-forward (threshold learned
-from EARLIER cycles only) and in-sample (hindsight). Overfit = in-sample beats
-walk-forward by ≥ 1 point. Rerun with ±60d and ±90d fitting windows; changed
-verdict = fragile. 3 bottoms and 4 tops is anecdote, not statistics.
+### Top & bottom zones
+- Weekly zone map of every indicator since 2012
+- Breadth: how many indicators are in a zone each day
+- Board showing the distance to each line
 
+### Heatmaps
+Seven large heat grids you can hover. Each one explains what it shows and how to read it, and lists findings written from today's data.
 
-FILES
------
-index.html, css/app.css    shell and glass theme (light / dark)
-js/config.js               halvings + the indicator registry — add an indicator here
-js/engine.js               pure analysis (grid, percentiles, cycles, zones, backtest)
-js/clock.js                polar cycle clock (SVG)
-js/overlay.js              cycle overlay vs price (two linked Chart.js panels)
-js/extremes.js             cycle extremes, regression and zone days
-js/heatmaps.js             heatmap analytics (pure; check with `node scripts/check_heatmaps.mjs`)
-js/valuation.js            valuation zone engine (mirrors the MVRV dashboard's computeValuation)
-js/views/*.js              one file per view
-js/data.js                 loads data/*.json, falls back to the live API per series
-data/*.json                daily snapshots of the CoinTH API (column format)
-scripts/fetch_cointh.mjs   fetch + validate (never lets history go backwards/shrink)
-scripts/check_engine.mjs   headless run of the engine: `node scripts/check_engine.mjs [id]`
-.github/workflows/update-data.yml   daily 00:00 UTC (07:00 Bangkok) refresh
-vendor/                    Chart.js 4.4.1 + annotation plugin (MIT)
+| Heatmap | What it shows |
+|---|---|
+| **What came next** | Indicator × its 4-year percentile decile → BTC return over the next 30d – 2y (median, % up, 10th / 90th pct). Spearman ρ per row, episode counts, today ringed. |
+| **Cycle DNA** | Indicator × the 48 months after the halving. Shows the completed-cycle average, any single cycle, or live minus average. |
+| **Monthly returns** | Calendar of monthly returns, plus seasonality split by halving-year type (H, H+1, H+2, H−1). |
+| **Cycle months** | Drawdown from the cycle high, monthly return, or multiple of the halving-day price. Every cycle is aligned to its halving. |
+| **Independent signals** | Clustered correlation matrix of the indicators (levels or 4-week changes) and the effective number of independent signals. |
+| **Buy year × sell year** | Annualised return for every buy year / sell year pair. |
+| **Daily calendar** | One row per year, one pixel per day, for any indicator. Halvings and cycle turns are ticked. |
 
-Run locally: `python3 -m http.server` in the repo, open http://localhost:8000
-(ES modules need http://, not file://).
+### Cycle overlay
+- Every cycle on one x-axis: % of the halving interval, or days since the halving
+- Indicator panel above a BTC price panel (indexed to 1× the day before each halving, log scale)
+- One crosshair reads every cycle
+- ▲ peak / ▼ bottom markers for the indicator and price, plus a table of which turned first
+- Hover a cycle to highlight it, click to pin it
+- Also shown on every indicator page
 
+### Cycle clock
+- Polar chart per indicator: one clockwise turn per cycle, with the halving at 12 o'clock
+- Radius = value or 4-year percentile
+- Replay / scrub by day since the halving, focus on one cycle
+- Small multiples of every indicator
 
-DATA & CREDIT
--------------
-All indicator data: cointh.com Bitcoin Indicators API (https://cointh.com/api-docs),
-free for personal and commercial use with credit. No SLA — the daily snapshot keeps
-the site working when the API is down.
+### Cycle extremes
+- **Lead & lag:** did each indicator peak / bottom (or first flag its zone) before or after the price top / bottom, per cycle?
+- **Fits:** each indicator's ▲ peak and ▼ bottom per cycle, fitted across cycles and projected to the next one, with the BTC price that projection implies today
+  - linear `y = a·cycle + b`
+  - log `y = a·ln(cycle) + b` (as in the MVRV dashboard)
+  - exponential, for ratio indicators
+- **Honest check:** each cycle is re-predicted from earlier cycles only and compared with "same as last cycle"
+- **Zone days:** share of each cycle spent in the bottom / top zone
 
-Halving dates come from the blockchain (mempool.space, blockstream.info as backup),
-read by the same daily job into data/latest.json. When a halving happens the next
-cycle starts on its own; the following halving is estimated from recent block
-times. Nothing in the code needs editing for new cycles.
+### Predictions
+Price and date of each cycle's top and bottom.
+- **39 models** (cost-basis anchors, anchor trends, drawdown, diminishing returns, analog days, timing) plus naive baselines, each scored walk-forward on past cycles
+- **Headline** = median of all models (no winner-picking)
+- Overview chart of every forecast box vs the actual turn, model leaderboards, forest plot and day-by-day replay
+- **Live track record:** the daily job appends forecasts to `data/forecasts.json`, and they are never recomputed
+- **Monte Carlo:** 5,000 paths to the next halving next to a driftless random walk, with a fan chart, the probability of trading through key levels, and a walk-forward test of whether the bands held
+  - Paths are a block bootstrap of past cycles (30-day blocks taken from the same point after the top, or after the halving if the top isn't final yet), scaled to today's 1-year volatility
 
-If data stops: the title bar date turns amber (> 3 days old) or red (> 7), a banner
-names any indicator that stopped updating, and stale indicators drop out of Cycle
-Heat. The daily job (scripts/health_issue.mjs) opens a "data-health" GitHub issue
-when a source fails or goes stale — GitHub emails you — and closes it on recovery.
+### Backtest
+- Every indicator × every completed top and bottom, with four threshold methods
+- Fit map (walk-forward vs hindsight) and a verdict: **Sharp · Correct · Overfit · Underfit**
+- Robustness rerun that flags fragile verdicts
+- How grading works is explained [below](#how-the-backtest-grades)
 
-Historical, descriptive analysis. Not financial advice.
+### Indicator pages
+- Price, indicator and percentile stacked, with one crosshair
+- Zone bands, conventional and fitted lines
+- Cycle overlay, cycle clock and per-cycle table
+- Backtest by method
+- Zone-days breakdown (named zones, conventional lines or 4y percentile, with average price)
+
+---
+
+## Two kinds of zone
+
+| Zone | How it works |
+|---|---|
+| **Conventional** | Published thresholds (NUPL 0 / 0.75, MVRV 1 / 3.5 …). They were chosen with hindsight, so the backtest treats them as in-sample. |
+| **Adaptive** | Today's value ranked within the indicator's own last 4 years. ≤ 10th percentile = bottom zone, ≥ 90th = top zone. Nothing is fitted, so it adapts as cycle peaks shrink. |
+| **Cycle Heat** | Average 4-year percentile of 13 indicators. NUPL is left out because it is 1 − 1/MVRV, so its rank is identical to MVRV's. |
+
+## How the backtest grades
+
+Each completed top / bottom gets a grade from 0 to 3:
+
+| Grade | Meaning |
+|---|---|
+| **Sharp** (3) | In the zone within ±30 days of the turn, and the first signal ≤ 60 days early |
+| **Correct** (2) | First signal ≤ 1 year early |
+| **Early** (1) | Signalled, but more than a year early |
+| **Missed** (0) | Never in the zone within ±30 days of the turn |
+
+- A false alarm (> 180 days from the turn) costs one grade
+- **Methods:** conventional, adaptive, walk-forward (threshold learned from earlier cycles only) and in-sample (hindsight)
+- **Overfit** = in-sample beats walk-forward by ≥ 1 point
+- **Fragile** = the verdict changes when rerun with ±60 or ±90-day fitting windows
+- 3 bottoms and 4 tops is anecdote, not statistics
+
+---
+
+## Files
+
+| Path | Purpose |
+|---|---|
+| `index.html`, `css/app.css` | Shell and glass theme (light / dark) |
+| `js/config.js` | Halvings and the indicator registry (add an indicator here) |
+| `js/engine.js` | Pure analysis: grid, percentiles, cycles, zones, backtest |
+| `js/clock.js` | Polar cycle clock (SVG) |
+| `js/overlay.js` | Cycle overlay vs price (two linked Chart.js panels) |
+| `js/extremes.js` | Cycle extremes, regression and zone days |
+| `js/heatmaps.js` | Heatmap analytics (pure) |
+| `js/valuation.js` | Valuation zone engine (mirrors the MVRV dashboard's `computeValuation`) |
+| `js/views/*.js` | One file per view |
+| `js/data.js` | Loads `data/*.json`, falling back to the live API per series |
+| `data/*.json` | Daily snapshots of the CoinTH API (column format) |
+| `scripts/fetch_cointh.mjs` | Fetch and validate (never lets history go backwards or shrink) |
+| `scripts/check_engine.mjs` | Headless engine run: `node scripts/check_engine.mjs [id]` |
+| `scripts/check_heatmaps.mjs` | Headless heatmap run: `node scripts/check_heatmaps.mjs` |
+| `.github/workflows/update-data.yml` | Daily refresh at 00:00 UTC (07:00 Bangkok) |
+| `vendor/` | Chart.js 4.4.1 and the annotation plugin (MIT) |
+
+### Run locally
+
+ES modules need `http://`, not `file://`. From the repo, run:
+
+```bash
+python3 -m http.server
+```
+
+Then open http://localhost:8000.
+
+---
+
+## Data & credit
+
+- **Indicator data:** [cointh.com Bitcoin Indicators API](https://cointh.com/api-docs), free for personal and commercial use with credit. There's no SLA, so the daily snapshot keeps the site working when the API is down.
+- **Halving dates** come from the blockchain (mempool.space, with blockstream.info as backup) and are written to `data/latest.json` by the same daily job. When a halving happens, the next cycle starts on its own and the following halving is estimated from recent block times. No code changes are needed for new cycles.
+
+### If data stops
+- The title-bar date turns amber when data is more than 3 days old, and red after 7
+- A banner names any indicator that stopped updating
+- Stale indicators drop out of Cycle Heat
+- The daily job (`scripts/health_issue.mjs`) opens a `data-health` GitHub issue when a source fails or goes stale (GitHub emails you), and closes it on recovery
+
+---
+
+*Historical, descriptive analysis. Not financial advice.*
