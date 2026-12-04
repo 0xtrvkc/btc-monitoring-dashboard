@@ -8,8 +8,9 @@ import {
 } from '../heatmaps.js';
 import { fin, esc, usd, cyc, themeColors, tipRow, showTip, hideTip } from '../ui.js';
 
-const state = { fh: 365, fm: 'median', fsort: 'rho', dm: 'avg', cm: 'dd', cr: 'level', cal: 'heat' };
+const state = { fh: 365, fm: 'median', fsort: 'rho', dm: 'avg', cm: 'dd', cmr: 'month', cr: 'level', cal: 'heat' };
 const cache = {};
+const RES = { month: { unit: MONTH_DAYS, word: 'month', ab: 'm' }, week: { unit: 7, word: 'week', ab: 'w' }, day: { unit: 1, word: 'day', ab: 'd' } };
 const memo = (M, key, f) => { if (cache.M !== M) { for (const k in cache) delete cache[k]; cache.M = M; } return (cache[key] ??= f()); };
 
 // ───────── colour ─────────
@@ -79,7 +80,7 @@ function heatGrid(host, o) {
       if (fill && k.faded) fill = mix(fill, MIDC(), 0.55);
       g.fillStyle = rgb(fill);
       if (p && g.roundRect) { g.beginPath(); g.roundRect(X, Y, w, h, 3); g.fill(); } else g.fillRect(X, Y, w, h);
-      if (k.tick) { g.fillStyle = k.tick; g.fillRect(X, rowY[r] - 1, Math.max(1.5, w), o.rowH + 2); }
+      if (k.tick) { const tw = Math.max(o.tickW || 1.5, w); g.fillStyle = k.tick; g.fillRect(X + w / 2 - tw / 2, rowY[r] - 1, tw, o.rowH + 2); }
       if (k.text) {
         g.font = `${k.bold ? '600 ' : ''}${o.font || 11}px ${font}`;
         if (g.measureText(k.text).width + 4 <= w) { g.fillStyle = fill ? inkOn(fill) : C.muted; g.textAlign = 'center'; g.fillText(k.text, X + w / 2, Y + h / 2 + 4); }
@@ -138,8 +139,9 @@ export function render(main, ctx) {
   ${card('dna', 'Cycle DNA — every indicator through the 48 months after a halving', 'rows = indicator · columns = months since the halving · cell = average 4-year percentile in that month', `
      ${seg('dm', 'dm', [['avg', 'Completed cycles avg'], ...M.cycles.filter(c => c.k >= 1 && c.start <= M.lastIdx).map(c => [c.k, cyc(c.k) + (c.live ? ' (live)' : '')]), ['diff', 'Live − average']])}`)}
   ${card('cal', 'Monthly returns calendar & halving-year seasonality', 'rows = year (H = halving year) · columns = month · cell = close-to-close return', '')}
-  ${card('cm', 'Cycle months — drawdown, returns and multiples aligned to the halving', 'rows = cycle · columns = months since the halving · ring = cycle top (red) / bottom (blue)', `
-     ${seg('cmm', 'cm', [['dd', 'Drawdown from cycle high'], ['ret', 'Monthly return'], ['mult', '× halving-day price']])}`)}
+  ${card('cm', 'Cycle months — drawdown, returns and multiples aligned to the halving', 'rows = cycle · columns = months, weeks or days since the halving · ring / tick = cycle top (red) / bottom (blue)', `
+     ${seg('cmm', 'cm', [['dd', 'Drawdown from cycle high'], ['ret', 'Return'], ['mult', '× halving-day price']])}
+     ${seg('cmr', 'cmr', [['month', 'Month'], ['week', 'Week'], ['day', 'Day']])}`)}
   <div class="grid hm-split mt">
     ${card('cor', 'How many independent signals?', 'correlation of indicators’ 4-year percentiles · weekly samples · clustered order', `
        ${seg('cr', 'cr', [['level', 'Levels'], ['change', '4-week changes']])}`, true)}
@@ -158,6 +160,7 @@ export function render(main, ctx) {
   bindSeg(main, 'fsort', 'fsort', draw.fwd);
   bindSeg(main, 'dm', 'dm', draw.dna);
   bindSeg(main, 'cmm', 'cm', draw.cm);
+  bindSeg(main, 'cmr', 'cmr', draw.cm);
   bindSeg(main, 'cr', 'cr', () => { draw.cor(); keyFindings(main, M); });
   main.querySelector('#cal-ind').onchange = e => { state.cal = e.target.value; draw.day(); };
   for (const f of Object.values(draw)) f();
@@ -358,43 +361,51 @@ function drawCalendar(main, M) {
 
 // ═════════════════════ 4. cycle months ═════════════════════
 function drawCycleMonths(main, M) {
-  const Y = memo(M, 'cm', () => cycleMonths(M)), C = themeColors(), m = state.cm;
-  const medS = memo(M, 'cmmed' + m, () => Y.median(m));
-  const colOf = v => (m === 'ret' ? retCol(v, 0.3) : m === 'mult' ? div(Math.tanh(Math.log10(v) / 1.1), NEG, POS) : v > -0.03 ? mix(MIDC(), POS, 0.75) : mix(MIDC(), NEG, Math.min(1, (-v / 0.85) ** 1.6)));
-  const txtOf = v => (m === 'ret' ? cellRet(v) : m === 'mult' ? (v >= 10 ? v.toFixed(0) : v.toFixed(1)) + '×' : v > -0.005 ? 'ATH' : String(Math.round(-v * 100)));
-  const rows = [...Y.rows.map(r => ({ label: cyc(r.k) + (r.live ? ' (live)' : ''), sub: r.cycle.startDate.slice(0, 4), bold: r.live })), { label: 'Median', bold: true, sub: 'done' }];
-  const nR = Y.rows.length;
+  const Y = memo(M, 'cm', () => cycleMonths(M)), C = themeColors(), m = state.cm, Rz = RES[state.cmr], fine = state.cmr !== 'month';
+  const G = fine ? memo(M, 'cm' + state.cmr, () => cycleMonths(M, Rz.unit)) : Y;
+  const medS = memo(M, 'cmmed' + m + state.cmr, () => G.median(m));
+  const retS = 0.3 * Math.sqrt(Rz.unit / MONTH_DAYS);   // daily moves are ~5× smaller than monthly ones
+  const colOf = v => (m === 'ret' ? retCol(v, retS) : m === 'mult' ? div(Math.tanh(Math.log10(v) / 1.1), NEG, POS) : v > -0.03 ? mix(MIDC(), POS, 0.75) : mix(MIDC(), NEG, Math.min(1, (-v / 0.85) ** 1.6)));
+  const txtOf = v => (fine ? '' : m === 'ret' ? cellRet(v) : m === 'mult' ? (v >= 10 ? v.toFixed(0) : v.toFixed(1)) + '×' : v > -0.005 ? 'ATH' : String(Math.round(-v * 100)));
+  const rows = [...G.rows.map(r => ({ label: cyc(r.k) + (r.live ? ' (live)' : ''), sub: r.cycle.startDate.slice(0, 4), bold: r.live })), { label: 'Median', bold: true, sub: 'done' }];
+  const nR = G.rows.length, word = Rz.word, Word = word[0].toUpperCase() + word.slice(1);
+  const monthOf = b => Math.floor((b * Rz.unit) / MONTH_DAYS + 1e-9);
+  const head = b => (b === 0 ? 'halving' : monthOf(b) !== monthOf(b - 1) && monthOf(b) % 6 === 0 ? `m${monthOf(b)}` : '');
+  const nowC = G.nowB != null && G.liveRow && !G.liveRow.cells[G.nowB] ? G.nowB - 1 : G.nowB;
+  const ofMonth = b => (fine ? ` (cycle month ${monthOf(b)})` : '');
   heatGrid(main.querySelector('#hm-cm'), {
-    rows, cols: Array.from({ length: CYCLE_MONTHS }, (_, b) => ({ label: String(b) })), head: b => (b % 6 === 0 ? (b === 0 ? 'halving' : `m${b}`) : ''), headAlign: 'left',
-    labelW: 110, rowH: 34, headH: 26, rowGaps: new Set([nR - 1]), font: 10.5,
-    marks: Y.nowMonth != null && Y.nowMonth < CYCLE_MONTHS ? [{ c: Y.nowMonth, color: C.text, at: 'end', rows: nR - 1 }] : [],
+    rows, cols: Array.from({ length: G.nB }, (_, b) => ({ label: String(b) })), head, headAlign: 'left',
+    labelW: 110, rowH: fine ? 40 : 34, tickW: 3, headH: 26, rowGaps: new Set([nR - 1]), font: 10.5,
+    marks: nowC != null && nowC < G.nB ? [{ c: nowC, color: C.text, at: 'end', rows: nR - 1 }] : [],
     cell: (r, b) => {
       if (r === nR) {
         const S = medS[b]; if (!S.n) return null;
         return { fill: colOf(S.median), text: txtOf(S.median), bold: true,
-          tip: `<div class="th">Month ${b} · completed cycles</div>` + Y.rows.filter(x => !x.live).map(x => tipRow(cyc(x.k), x.cells[b] ? fmtCm(x.cells[b][m], m) : '—')).join('') + tipRow('Median', fmtCm(S.median, m)) };
+          tip: `<div class="th">${Word} ${b}${ofMonth(b)} · completed cycles</div>` + G.rows.filter(x => !x.live).map(x => tipRow(cyc(x.k), x.cells[b] ? fmtCm(x.cells[b][m], m) : '—')).join('') + tipRow('Median', fmtCm(S.median, m)) };
       }
-      const R = Y.rows[r], k = R.cells[b]; if (!k) return null;
-      const v = k[m];
+      const R = G.rows[r], k = R.cells[b]; if (!k) return null;
+      const v = k[m], mark = k.top ? C.hot : k.bottom ? C.cold : null;
       return {
-        fill: colOf(v), text: txtOf(v), ring: k.top ? C.hot : k.bottom ? C.cold : k.partial ? C.text : null, dashed: k.partial && !k.top && !k.bottom, faded: k.stub,
-        tip: `<div class="th">${cyc(R.k)} · month ${b}${k.partial ? ' (in progress)' : k.stub ? ' (final, short)' : ''}</div>` +
-          (k.stub ? `<div class="muted">Only ${k.days} days: the cycle ended at the next halving before this month was complete. Left out of the median.</div>` : '') + tipRow('Dates', `${M.G.dates[k.s]} → ${M.G.dates[k.e]}`) +
-          tipRow('Close at month end', usd(M.G.price[k.e])) + tipRow('Range in month', `${usd(k.loIn)} – ${usd(k.hiIn)}`) + tipRow('Peak in month × halving', (k.hiIn / R.cycle.halvingPrice).toFixed(2) + '×') + tipRow('Return in month', sg(k.ret, 1)) + tipRow('From cycle high so far', sg(k.dd, 0)) + tipRow('× halving-day price', k.mult.toFixed(2) + '×') +
+        fill: colOf(v), text: txtOf(v), ring: fine ? null : mark || (k.partial ? C.text : null), tick: fine ? mark : null, dashed: k.partial && !mark, faded: k.stub,
+        tip: `<div class="th">${cyc(R.k)} · ${word} ${b}${ofMonth(b)}${k.partial ? ' (in progress)' : k.stub ? ' (final, short)' : ''}</div>` +
+          (k.stub ? `<div class="muted">Only ${k.days} day${k.days === 1 ? '' : 's'}: the cycle ended at the next halving before this ${word} was complete. Left out of the median.</div>` : '') +
+          (state.cmr === 'day' ? tipRow('Date', M.G.dates[k.e]) + tipRow('Close', usd(M.G.price[k.e])) + tipRow('Return that day', sg(k.ret, 1))
+            : tipRow('Dates', `${M.G.dates[k.s]} → ${M.G.dates[k.e]}`) + tipRow(`Close at ${word} end`, usd(M.G.price[k.e])) + tipRow(`Range in ${word}`, `${usd(k.loIn)} – ${usd(k.hiIn)}`) + tipRow(`Peak in ${word} × halving`, (k.hiIn / R.cycle.halvingPrice).toFixed(2) + '×') + tipRow(`Return in ${word}`, sg(k.ret, 1))) +
+          tipRow('From cycle high so far', sg(k.dd, 0)) + tipRow('× halving-day price', k.mult.toFixed(2) + '×') +
           (k.top ? tipRow('Cycle top', `${R.cycle.top.date} · ${usd(R.cycle.top.price)}${R.cycle.top.final ? '' : ' (provisional)'}`, C.hot) : '') +
           (k.bottom ? tipRow('Cycle bottom', `${R.cycle.bottom.date} · ${usd(R.cycle.bottom.price)}${R.cycle.bottom.final ? '' : ' (provisional)'}`, C.cold) : '') +
-          tipRow(`Median of done cycles, m${b}`, fmtCm(medS[b].median, m)),
+          tipRow(`Median of done cycles, ${Rz.ab}${b}`, fmtCm(medS[b].median, m)),
       };
     },
   });
   main.querySelector('#leg-cm').innerHTML = m === 'dd'
-    ? legendBar(`linear-gradient(90deg, ${rgb(mix(MIDC(), POS, 0.75))} 0 8%, ${Array.from({ length: 9 }, (_, j) => `${rgb(mix(MIDC(), NEG, j / 8))} ${8 + j * 11.5}%`).join(', ')})`, 'at the cycle high (ATH)', 'month-end close vs the highest close since the halving · numbers = % below that high', '−85% or deeper')
-    : m === 'ret' ? legendBar(gradient(t => retCol((t * 2 - 1) * 0.6, 0.3)), '−60%', 'return within that cycle month', '+60%')
-      : legendBar(gradient(t => div(Math.tanh((t * 2 - 1) * 1.5 / 1.1), NEG, POS)), '0.03×', 'month-end close ÷ close on the halving day (log scale)', '30×');
+    ? legendBar(`linear-gradient(90deg, ${rgb(mix(MIDC(), POS, 0.75))} 0 8%, ${Array.from({ length: 9 }, (_, j) => `${rgb(mix(MIDC(), NEG, j / 8))} ${8 + j * 11.5}%`).join(', ')})`, 'at the cycle high (ATH)', `${word === 'day' ? 'daily' : word + '-end'} close vs the highest close since the halving${fine ? '' : ' · numbers = % below that high'}`, '−85% or deeper')
+    : m === 'ret' ? legendBar(gradient(t => retCol((t * 2 - 1) * 2 * retS, retS)), `−${Math.round(200 * retS)}%`, `return within that cycle ${word}`, `+${Math.round(200 * retS)}%`)
+      : legendBar(gradient(t => div(Math.tanh((t * 2 - 1) * 1.5 / 1.1), NEG, POS)), '0.03×', `${word === 'day' ? 'daily' : word + '-end'} close ÷ close on the halving day (log scale)`, '30×');
   const txt = main.querySelector('#txt-cm');
   if (!txt.innerHTML) txt.innerHTML = explain(
     'The price path of every halving cycle on one clock: column 0 starts on the halving day, each column is one 30.4-day cycle month. Three lenses: <b>drawdown</b> (how far below that cycle\'s highest close so far — the pain map), <b>monthly return</b>, and <b>× halving-day price</b> (how much the cycle had multiplied). The bottom row is the median of completed cycles.',
-    'Read a column top-to-bottom to compare cycles at the same age; the live cycle is the bold row and the white line marks today. Every number is the <b>month-end close</b>, not the month\'s best or worst day. Red rings mark the month that contains the cycle top, blue rings the bottom; the top or bottom can fall mid-month, so the ringed cell can read lower (or higher) than its neighbour — the tooltip shows the full range within the month. The dashed ring is the live month still in progress. A faded last cell on a completed cycle is a short final month, cut off by the next halving. In drawdown mode, green "ATH" cells are months that closed at a new cycle high — the bull run — and the deepening red that follows is the bear market.',
+    'Read a column top-to-bottom to compare cycles at the same age; the live cycle is the bold row and the white line marks today. Every number is the <b>month-end close</b>, not the month\'s best or worst day. Red rings mark the month that contains the cycle top, blue rings the bottom; the top or bottom can fall mid-month, so the ringed cell can read lower (or higher) than its neighbour — the tooltip shows the full range within the month. The dashed ring is the live month still in progress. A faded last cell on a completed cycle is a short final month, cut off by the next halving. In drawdown mode, green "ATH" cells are months that closed at a new cycle high — the bull run — and the deepening red that follows is the bear market. Switch to <b>Week</b> or <b>Day</b> for one column per week or per day: no numbers fit, so hover for values, and the cycle top / bottom becomes a thin red / blue tick on the exact week or day. In Day mode each cell is that day\'s own close, so the top tick sits on the real top.',
     'ins-cm');
   const done = Y.rows.filter(r => !r.live), L = Y.liveRow, nm = Y.nowMonth;
   const ins = [

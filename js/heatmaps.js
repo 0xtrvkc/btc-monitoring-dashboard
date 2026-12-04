@@ -97,32 +97,38 @@ export function monthlyCalendar(M) {
 
 // ───────── 2. Cycle months: each cycle on one clock ─────────
 // metric: 'ret' (return over that cycle month) · 'dd' (close vs the cycle's high so far) · 'mult' (× the halving-day close)
-export function cycleMonths(M) {
-  const { G } = M, P = G.price, last = M.lastIdx;
+// unit = column length in days: MONTH_DAYS (default), 7 for weeks, 1 for days.
+// A month or week cell runs from the close that starts it to the close that ends it;
+// a day cell is that day's close (vs the day before), so day 0 is the halving day itself.
+export function cycleMonths(M, unit = MONTH_DAYS) {
+  const { G } = M, P = G.price, last = M.lastIdx, nB = Math.ceil(CYCLE_MONTHS * MONTH_DAYS / unit - 1e-9), off = unit === 1 ? 1 : 0;
   const rows = M.cycles.filter(c => c.k >= 1 && c.start <= last).map(c => {
     const cells = [];
     let hi = 0, iRun = c.start;
-    for (let b = 0; b < CYCLE_MONTHS; b++) {
-      const s = c.start + Math.round(b * MONTH_DAYS), eWant = c.start + Math.round((b + 1) * MONTH_DAYS);
-      if (s > last || s >= c.end) { cells.push(null); continue; }
+    for (let b = 0; b < nB; b++) {
+      const s = c.start + Math.round(b * unit) - off, eWant = c.start + Math.round((b + 1) * unit) - off;
+      if (s + off > last || s + off >= c.end) { cells.push(null); continue; }
       const e = Math.min(eWant, last, c.end);
+      if (e <= s) { cells.push(null); continue; }
       for (; iRun <= e; iRun++) if (fin(P[iRun])) hi = Math.max(hi, P[iRun]);
       if (!fin(P[s]) || !fin(P[e])) { cells.push(null); continue; }
       let hiIn = -Infinity, loIn = Infinity;
-      for (let i = s; i <= e; i++) if (fin(P[i])) { hiIn = Math.max(hiIn, P[i]); loIn = Math.min(loIn, P[i]); }
+      for (let i = s + off; i <= e; i++) if (fin(P[i])) { hiIn = Math.max(hiIn, P[i]); loIn = Math.min(loIn, P[i]); }
       cells.push({
         hiIn, loIn, b, s, e, partial: e < eWant && e === last, stub: e < eWant && e < last, days: e - s, ret: P[e] / P[s] - 1, dd: P[e] / hi - 1, mult: P[e] / c.halvingPrice,
-        top: c.top && c.top.i >= s && c.top.i < eWant && c.top.i <= e, bottom: c.bottom && c.bottom.i >= s && c.bottom.i < eWant && c.bottom.i <= e,
+        top: c.top && c.top.i >= s + off && c.top.i < eWant + off && c.top.i <= e, bottom: c.bottom && c.bottom.i >= s + off && c.bottom.i < eWant + off && c.bottom.i <= e,
       });
     }
     return { k: c.k, live: c.live, cycle: c, cells,
-      topMonth: c.top ? Math.floor((c.top.i - c.start) / MONTH_DAYS) : null, bottomMonth: c.bottom ? Math.floor((c.bottom.i - c.start) / MONTH_DAYS) : null };
+      topMonth: c.top ? Math.floor((c.top.i - c.start) / MONTH_DAYS) : null, bottomMonth: c.bottom ? Math.floor((c.bottom.i - c.start) / MONTH_DAYS) : null,
+      topB: c.top ? Math.floor((c.top.i - c.start) / unit) : null, bottomB: c.bottom ? Math.floor((c.bottom.i - c.start) / unit) : null };
   });
   const done = rows.filter(r => !r.live);
-  const median = metric => Array.from({ length: CYCLE_MONTHS }, (_, b) => stats(done.map(r => (r.cells[b] && !r.cells[b].partial && !r.cells[b].stub ? r.cells[b][metric] : NaN))));
+  const median = metric => Array.from({ length: nB }, (_, b) => stats(done.map(r => (r.cells[b] && !r.cells[b].partial && !r.cells[b].stub ? r.cells[b][metric] : NaN))));
   const liveRow = rows.find(r => r.live);
   const nowMonth = liveRow ? Math.floor((last - liveRow.cycle.start) / MONTH_DAYS) : null;
-  return { rows, median, nowMonth, liveRow };
+  const nowB = liveRow ? Math.floor((last - liveRow.cycle.start) / unit) : null;
+  return { rows, median, nowMonth, nowB, nB, unit, liveRow };
 }
 
 // ───────── 3. Indicator × cycle month (the cycle's "DNA") ─────────

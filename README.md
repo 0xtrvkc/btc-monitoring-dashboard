@@ -63,7 +63,7 @@ Seven large heat grids you can hover. Each one explains what it shows and how to
 | **What came next** | Indicator × its 4-year percentile decile → BTC return over the next 30d – 2y (median, % up, 10th / 90th pct). Spearman ρ per row, episode counts, today ringed. |
 | **Cycle DNA** | Indicator × the 48 months after the halving. Shows the completed-cycle average, any single cycle, or live minus average. |
 | **Monthly returns** | Calendar of monthly returns, plus seasonality split by halving-year type (H, H+1, H+2, H−1). |
-| **Cycle months** | Drawdown from the cycle high, monthly return, or multiple of the halving-day price. Every cycle is aligned to its halving. |
+| **Cycle months** | Drawdown from the cycle high, return, or multiple of the halving-day price. Every cycle is aligned to its halving. One column per month, week or day. |
 | **Independent signals** | Clustered correlation matrix of the indicators (levels or 4-week changes) and the effective number of independent signals. |
 | **Buy year × sell year** | Annualised return for every buy year / sell year pair. |
 | **Daily calendar** | One row per year, one pixel per day, for any indicator. Halvings and cycle turns are ticked. |
