@@ -377,8 +377,9 @@ function drawCycleMonths(main, M) {
       const R = Y.rows[r], k = R.cells[b]; if (!k) return null;
       const v = k[m];
       return {
-        fill: colOf(v), text: txtOf(v), ring: k.top ? C.hot : k.bottom ? C.cold : k.partial ? C.text : null, dashed: k.partial && !k.top && !k.bottom,
-        tip: `<div class="th">${cyc(R.k)} · month ${b}${k.partial ? ' (in progress)' : ''}</div>` + tipRow('Dates', `${M.G.dates[k.s]} → ${M.G.dates[k.e]}`) +
+        fill: colOf(v), text: txtOf(v), ring: k.top ? C.hot : k.bottom ? C.cold : k.partial ? C.text : null, dashed: k.partial && !k.top && !k.bottom, faded: k.stub,
+        tip: `<div class="th">${cyc(R.k)} · month ${b}${k.partial ? ' (in progress)' : k.stub ? ' (final, short)' : ''}</div>` +
+          (k.stub ? `<div class="muted">Only ${k.days} days: the cycle ended at the next halving before this month was complete. Left out of the median.</div>` : '') + tipRow('Dates', `${M.G.dates[k.s]} → ${M.G.dates[k.e]}`) +
           tipRow('Close', usd(M.G.price[k.e])) + tipRow('Return in month', sg(k.ret, 1)) + tipRow('From cycle high so far', sg(k.dd, 0)) + tipRow('× halving-day price', k.mult.toFixed(2) + '×') +
           (k.top ? tipRow('Cycle top', `${R.cycle.top.date} · ${usd(R.cycle.top.price)}${R.cycle.top.final ? '' : ' (provisional)'}`, C.hot) : '') +
           (k.bottom ? tipRow('Cycle bottom', `${R.cycle.bottom.date} · ${usd(R.cycle.bottom.price)}${R.cycle.bottom.final ? '' : ' (provisional)'}`, C.cold) : '') +
@@ -393,7 +394,7 @@ function drawCycleMonths(main, M) {
   const txt = main.querySelector('#txt-cm');
   if (!txt.innerHTML) txt.innerHTML = explain(
     'The price path of every halving cycle on one clock: column 0 starts on the halving day, each column is one 30.4-day cycle month. Three lenses: <b>drawdown</b> (how far below that cycle\'s highest close so far — the pain map), <b>monthly return</b>, and <b>× halving-day price</b> (how much the cycle had multiplied). The bottom row is the median of completed cycles.',
-    'Read a column top-to-bottom to compare cycles at the same age; the live cycle is the bold row and the white line marks today. Red rings are cycle tops, blue rings bottoms; dashed rings are months still in progress. In drawdown mode, green "ATH" cells are months that closed at a new cycle high — the bull run — and the deepening red that follows is the bear market.',
+    'Read a column top-to-bottom to compare cycles at the same age; the live cycle is the bold row and the white line marks today. Red rings are cycle tops, blue rings bottoms; the dashed ring is the live month still in progress. A faded last cell on a completed cycle is a short final month, cut off by the next halving. In drawdown mode, green "ATH" cells are months that closed at a new cycle high — the bull run — and the deepening red that follows is the bear market.',
     'ins-cm');
   const done = Y.rows.filter(r => !r.live), L = Y.liveRow, nm = Y.nowMonth;
   const ins = [

@@ -109,7 +109,7 @@ export function cycleMonths(M) {
       for (; iRun <= e; iRun++) if (fin(P[iRun])) hi = Math.max(hi, P[iRun]);
       if (!fin(P[s]) || !fin(P[e])) { cells.push(null); continue; }
       cells.push({
-        b, s, e, partial: e < eWant, ret: P[e] / P[s] - 1, dd: P[e] / hi - 1, mult: P[e] / c.halvingPrice,
+        b, s, e, partial: e < eWant && e === last, stub: e < eWant && e < last, days: e - s, ret: P[e] / P[s] - 1, dd: P[e] / hi - 1, mult: P[e] / c.halvingPrice,
         top: c.top && c.top.i >= s && c.top.i < eWant && c.top.i <= e, bottom: c.bottom && c.bottom.i >= s && c.bottom.i < eWant && c.bottom.i <= e,
       });
     }
@@ -117,7 +117,7 @@ export function cycleMonths(M) {
       topMonth: c.top ? Math.floor((c.top.i - c.start) / MONTH_DAYS) : null, bottomMonth: c.bottom ? Math.floor((c.bottom.i - c.start) / MONTH_DAYS) : null };
   });
   const done = rows.filter(r => !r.live);
-  const median = metric => Array.from({ length: CYCLE_MONTHS }, (_, b) => stats(done.map(r => (r.cells[b] && !r.cells[b].partial ? r.cells[b][metric] : NaN))));
+  const median = metric => Array.from({ length: CYCLE_MONTHS }, (_, b) => stats(done.map(r => (r.cells[b] && !r.cells[b].partial && !r.cells[b].stub ? r.cells[b][metric] : NaN))));
   const liveRow = rows.find(r => r.live);
   const nowMonth = liveRow ? Math.floor((last - liveRow.cycle.start) / MONTH_DAYS) : null;
   return { rows, median, nowMonth, liveRow };
