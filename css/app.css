@@ -420,3 +420,22 @@ select.sel { height: 28px; border-radius: var(--r-sm); border: 1px solid var(--s
 
 /* zone map: crosshair across rows + price panel */
 .zm-cross { position: absolute; width: 1px; background: var(--text-2); opacity: .45; pointer-events: none; }
+
+/* heatmaps view */
+.hm-card .hm-sub { color: var(--muted); font-size: 12px; margin: -6px 0 12px; }
+.hm-host { position: relative; overflow-x: auto; overflow-y: hidden; }
+.hm-hl { position: absolute; pointer-events: none; border: 2px solid var(--text); border-radius: 4px; box-shadow: 0 0 0 1px rgba(0,0,0,.35); }
+.hm-legend { margin-top: 10px; align-items: center; }
+.hm-grad { display: inline-block; width: 220px; height: 10px; border-radius: 5px; }
+.hm-text { display: grid; grid-template-columns: 1fr 1fr 1.25fr; gap: 22px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--stroke); }
+.hm-text p { margin: 6px 0 0; color: var(--text-2); font-size: 12.5px; line-height: 1.6; }
+.hm-ins { margin: 6px 0 0; padding-left: 16px; color: var(--text-2); font-size: 12.5px; line-height: 1.6; }
+.hm-ins li + li { margin-top: 5px; }
+.hm-ins b { color: var(--text); }
+.hm-split { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+.hm-split .hm-text { grid-template-columns: 1fr; gap: 12px; }
+.hm-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.hm-tile { text-align: left; font: inherit; color: inherit; cursor: pointer; border-radius: var(--r-md); padding: 12px 14px; background: var(--glass-3); border: 1px solid var(--stroke); transition: background .15s; }
+.hm-tile:hover { background: var(--glass-hover); }
+.hm-tile .mid { margin: 4px 0 3px; }
+.hm-tile .mid small { font-size: 13px; color: var(--muted); font-weight: 500; }

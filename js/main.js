@@ -6,6 +6,7 @@ import { computePredictions } from './predict.js';
 import { $, esc, fmtVal, usd, pct, heatColor, destroyCharts, hideTip, download, cyc } from './ui.js';
 import * as overview from './views/overview.js';
 import * as zones from './views/zones.js';
+import * as heatmaps from './views/heatmaps.js';
 import * as indicator from './views/indicator.js';
 import * as clock from './views/clock.js';
 import * as overlayView from './views/overlay.js';
@@ -20,6 +21,7 @@ const VIEWS = {
   where: { mod: overview, label: 'Where am I?', ico: '◎', key: '1' },
   valuation: { mod: valuation, label: 'Valuation zone', ico: '◈', key: '2' },
   zones: { mod: zones, label: 'Top & bottom zones', ico: '⇅', key: '3' },
+  heatmaps: { mod: heatmaps, label: 'Heatmaps', ico: '▦', key: '0' },
   overlay: { mod: overlayView, label: 'Cycle overlay', ico: '≋', key: '4' },
   clock: { mod: clock, label: 'Cycle clock', ico: '◷', key: '5' },
   extremes: { mod: extremesView, label: 'Cycle extremes', ico: '⤒', key: '6' },
@@ -74,7 +76,7 @@ function renderSidebar() {
   const item = (hash, ico, lbl, val = '', dot = null) =>
     `<button class="side-item" data-go="#/${hash}" ${cur === hash ? 'aria-current="page"' : ''}>${dot ? `<span class="dot" style="background:${dot}"></span>` : `<span class="ico">${ico}</span>`}<span class="lbl">${esc(lbl)}</span>${val ? `<span class="val">${val}</span>` : ''}</button>`;
   let h = `<div class="side-h">Monitor</div>`;
-  for (const k of ['where', 'valuation', 'zones', 'overlay', 'clock', 'extremes', 'predict', 'backtest']) h += item(k, VIEWS[k].ico, VIEWS[k].label, `<kbd>${VIEWS[k].key}</kbd>`);
+  for (const k of ['where', 'valuation', 'zones', 'heatmaps', 'overlay', 'clock', 'extremes', 'predict', 'backtest']) h += item(k, VIEWS[k].ico, VIEWS[k].label, `<kbd>${VIEWS[k].key}</kbd>`);
   const groups = [...new Set(ALL_INDICATORS.map(x => x.group))];
   for (const g of groups) {
     h += `<div class="side-h">${esc(g)}</div>`;

@@ -30,6 +30,23 @@ VIEWS
                      gauges sits above every view.
   Top & bottom zones Weekly zone map of every indicator since 2012, breadth (how many
                      are in a zone each day), board with distance to each line.
+  Heatmaps           Seven large hoverable heat grids, each with "what it shows",
+                     "how to read it" and findings written from today's data:
+                     · What came next — every indicator × its 4-year percentile
+                       decile → median / % up / 10th / 90th pct BTC return over the
+                       next 30d–2y, Spearman ρ per row, episode counts, today ringed.
+                     · Cycle DNA — every indicator × 48 months after the halving
+                       (completed-cycle average, any single cycle, or live − average).
+                     · Monthly returns calendar + seasonality split by halving-year
+                       type (H, H+1, H+2, H−1).
+                     · Cycle months — drawdown from the cycle high / monthly return /
+                       × halving-day price, every cycle aligned to the halving.
+                     · How many independent signals — clustered correlation matrix of
+                       the indicators' percentiles (levels or 4-week changes) and the
+                       effective number of signals (eigenvalue participation ratio).
+                     · Buy year × sell year annualised return triangle.
+                     · Daily calendar — one row per year, one pixel per day, any
+                       indicator, halvings and cycle turns ticked.
   Cycle overlay      Every cycle on one x-axis (% of the halving interval, or days
                      since halving): the indicator panel above a BTC price panel
                      indexed to the close of the day before each halving (1×, log).
@@ -75,7 +92,7 @@ VIEWS
                      zone bands, conventional + fitted lines, cycle overlay, clock,
                      per-cycle table, backtest by method.
 
-  ⌘K jump anywhere · 1–9 views · [ ] previous / next indicator · ↓ Summary = text export.
+  ⌘K jump anywhere · 1–9 views · 0 heatmaps · [ ] previous / next indicator · ↓ Summary = text export.
 
 
 TWO KINDS OF ZONE
@@ -107,6 +124,7 @@ js/engine.js               pure analysis (grid, percentiles, cycles, zones, back
 js/clock.js                polar cycle clock (SVG)
 js/overlay.js              cycle overlay vs price (two linked Chart.js panels)
 js/extremes.js             cycle extremes, regression and zone days
+js/heatmaps.js             heatmap analytics (pure; check with `node scripts/check_heatmaps.mjs`)
 js/valuation.js            valuation zone engine (mirrors the MVRV dashboard's computeValuation)
 js/views/*.js              one file per view
 js/data.js                 loads data/*.json, falls back to the live API per series
