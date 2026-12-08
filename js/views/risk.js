@@ -63,13 +63,15 @@ function body(el, M, X, src) {
       <div class="chart" style="height:520px"><canvas id="rk-main"></canvas></div>
       <div class="legend" style="margin-top:8px">${RISK_STEPS.map(S => `<span><i style="background:${riskColor((S.lo + Math.min(1, S.hi)) / 2)};height:4px"></i>${S.lo.toFixed(1)}–${Math.min(1, S.hi).toFixed(1)} ${esc(S.label)}</span>`).join('')}<span><i style="background:var(--muted);height:1px"></i>Risk (right axis)</span></div></div>
   <div class="grid g2 mt">
-      <div class="card"><div class="kicker">${esc(src.label)} · as of ${M.G.dates[i]}</div>
+      <div class="card" style="display:flex;flex-direction:column"><div class="kicker">${esc(src.label)} · as of ${M.G.dates[i]}</div>
         <div class="row" style="margin:8px 0 4px;gap:14px"><span class="big" style="color:${riskColor(r)}">${fin(r) ? r.toFixed(2) : '—'}</span>${B ? sideChip(B) : ''}</div>
         <div class="lead">${B ? `This week's action: <b>${esc(B.label)}</b>` : 'Not enough history yet.'}</div>
         <div style="margin-top:14px">${stepBar()}</div>
         <div style="position:relative;height:0">${fin(r) ? `<i style="position:absolute;left:${r * 100}%;top:-16px;width:4px;height:20px;border-radius:2px;background:var(--text);box-shadow:0 0 0 2px var(--surface-chart);transform:translateX(-2px)"></i>` : ''}</div>
         <div class="row note" style="justify-content:space-between;margin-top:5px"><span>0 · buy</span><span>0.5</span><span>sell · 1</span></div>
-        <div class="note" style="margin-top:10px">Same measure at past turns: ${tops.map(x => `${cyc(x.c.k)} top <b class="t2">${fin(x.t) ? x.t.toFixed(2) : '—'}</b>${x.c.top.final ? '' : '?'}${x.c.bottom?.final ? `, bottom <b class="t2">${fin(x.b) ? x.b.toFixed(2) : '—'}</b>` : ''}`).join(' · ')}</div></div>
+        <div class="note" style="margin-top:10px">Same measure at past turns: ${tops.map(x => `${cyc(x.c.k)} top <b class="t2">${fin(x.t) ? x.t.toFixed(2) : '—'}</b>${x.c.top.final ? '' : '?'}${x.c.bottom?.final ? `, bottom <b class="t2">${fin(x.b) ? x.b.toFixed(2) : '—'}</b>` : ''}`).join(' · ')}</div>
+        <div class="row" style="justify-content:space-between;margin-top:16px"><span class="kicker">Last 12 months</span><span class="note">${fin(X.risk[i - 365]) ? `a year ago <b class="t2">${X.risk[i - 365].toFixed(2)}</b> · ` : ''}range <b class="t2">${yr(X.risk, i).lo.toFixed(2)}–${yr(X.risk, i).hi.toFixed(2)}</b></span></div>
+        <div class="chart" style="flex:1;min-height:150px;margin-top:6px;position:relative"><canvas id="rk-12m"></canvas></div></div>
       <div class="card"><div class="card-h"><h3>Price for each risk level today</h3></div>
         ${levels ? `<div class="tbl-wrap compact"><table><thead><tr><th>Risk</th><th class="n" title="BTC price at the bottom of each band today">Price</th><th class="n">vs now</th><th>Action</th></tr></thead><tbody>
           ${levels.slice(0, 10).map((l, j) => { const b = RISK_BANDS[j], on = b === B; return `<tr ${on ? 'class="sel"' : ''}><td>${sideChip(b)}</td><td class="n">${l.price >= 1e6 ? usd(l.price, true) : usd(l.price)}</td><td class="n">${sgn((l.price / P - 1) * 100)}</td><td>${esc(b.short)}${on ? ' <span class="note">←</span>' : ''}</td></tr>`; }).join('')}
@@ -106,6 +108,7 @@ function body(el, M, X, src) {
 
   <div class="callout mt"><b>Method and limits.</b> Price risk = (ln price − ln 374-day average) × (days since 3 Jan 2009)<sup>0.395</sup>, rescaled to 0–1 between the lowest and highest reading — a public rebuild of the risk chart shown in Benjamin Cowen's videos, not his exact (unpublished) model. With <b>Hindsight</b> scaling the past peaks sit near 1 only because we know they were peaks; <b>Walk-forward</b> uses only data known on each day (needs 2 years first). Peaks have shrunk every cycle, so the recent tops read ${tops.filter(x => x.c.k >= 3).map(x => `${cyc(x.c.k)} ${fin(x.t) ? x.t.toFixed(2) : '—'}`).join(', ')} on price risk — the top sell bands may not trigger again. Cycle Heat adapts to that because it ranks each indicator against only its last 4 years. 4 cycles is a small sample. Descriptive only, not financial advice.</div>`;
   drawMain(M, X);
+  drawYear(M, X);
   drawEquity(M, S);
 }
 
@@ -146,6 +149,43 @@ function drawMain(M, X) {
         yr: { type: 'linear', position: 'right', min: 0, max: 1, grid: { display: false }, border: { display: false },
           title: { display: true, text: 'Risk', color: C.muted, font: { size: 11 } },
           ticks: { color: C.muted, stepSize: 0.1, callback: v => v.toFixed(1) } },
+      },
+      plugins: { legend: { display: false }, tooltip: { enabled: false }, crosshair: { group: g }, annotation: { annotations: A } },
+    },
+  });
+  joinGroup(g, ch);
+}
+
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const monthLbl = d => (d ? MON[Number(d.slice(5, 7)) - 1] + (d.slice(5, 7) === '01' ? " '" + d.slice(2, 4) : '') : '');
+
+// Lowest and highest risk over the 365 days ending at i.
+function yr(r, i) {
+  let lo = Infinity, hi = -Infinity;
+  for (let k = Math.max(0, i - 364); k <= i; k++) if (fin(r[k])) { lo = Math.min(lo, r[k]); hi = Math.max(hi, r[k]); }
+  return { lo, hi };
+}
+
+// Small 12-month risk chart under the gauge: line coloured by step, faint step bands, dot on today.
+function drawYear(M, X) {
+  const C = themeColors(), r = X.risk, to = M.lastIdx, from = Math.max(0, to - 364);
+  const g = group('risk-12m', x => (x < from || x > to || !fin(r[x])) ? '' : `<div class="th">${M.G.dates[x]}</div>` + tipRow('Risk', r[x].toFixed(3), riskColor(r[x])) + tipRow('Band', esc(bandOf(r[x])?.label ?? '—')));
+  const A = {};
+  RISK_STEPS.forEach((S, j) => { const m = (S.lo + Math.min(1, S.hi)) / 2; if (!S.neutral) A['s' + j] = { type: 'box', yMin: S.lo, yMax: Math.min(1, S.hi), backgroundColor: riskColor(m, isLight() ? 0.09 : 0.11), borderWidth: 0, drawTime: 'beforeDatasetsDraw' }; });
+  if (fin(r[to])) A.now = { type: 'point', xValue: to, yValue: r[to], radius: 4.5, backgroundColor: riskColor(r[to]), borderColor: C.surface ?? '#fff', borderWidth: 2 };
+  const ch = plainChart(document.getElementById('rk-12m'), {
+    type: 'line',
+    data: { datasets: [{ data: pts(r, from, to, 1), borderWidth: 2.2, pointRadius: 0, tension: 0, segment: { borderColor: s => riskColor(r[Math.round(s.p1.parsed.x)]) } }] },
+    options: {
+      responsive: true, maintainAspectRatio: false, animation: false, parsing: false, normalized: true,
+      interaction: { mode: 'nearest', intersect: false, axis: 'x' },
+      layout: { padding: { right: 10, top: 6 } },
+      scales: {
+        x: { type: 'linear', min: from, max: to + 5, grid: { display: false }, border: { display: false },
+          ticks: { color: C.muted, maxRotation: 0, autoSkip: false, padding: 4, font: { size: 10 }, callback: v => monthLbl(M.G.dates[Math.round(v)]) },
+          afterBuildTicks: s => { const t = []; for (let k = from; k <= to; k++) if (M.G.dates[k]?.endsWith('-01') && Number(M.G.dates[k].slice(5, 7)) % 3 === 1) t.push({ value: k }); s.ticks = t; } },
+        y: { min: 0, max: 1, grid: { color: C.grid, drawTicks: false }, border: { display: false },
+          ticks: { color: C.muted, stepSize: 0.5, padding: 6, font: { size: 10 }, callback: v => v.toFixed(1) }, afterFit: s => { s.width = 30; } },
       },
       plugins: { legend: { display: false }, tooltip: { enabled: false }, crosshair: { group: g }, annotation: { annotations: A } },
     },
