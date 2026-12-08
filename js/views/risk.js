@@ -4,21 +4,28 @@ import { fin, esc, usd, int, cyc, themeColors, group, joinGroup, pts, cycleMarke
 const state = { src: 'price', norm: 'hind' };
 const sgn = (v, d = 0) => (fin(v) ? (v >= 0 ? '+' : '') + v.toFixed(d) + '%' : '—');
 
-// Multi-hue ramp (blue → cyan → green → yellow → orange → red → magenta) so
-// neighbouring risk levels are easy to tell apart on the price line.
-const RAMP = [[0, [49, 54, 179]], [0.15, [40, 120, 230]], [0.3, [0, 178, 202]], [0.45, [34, 181, 90]], [0.55, [196, 196, 30]],
-  [0.7, [245, 140, 30]], [0.85, [226, 50, 45]], [1, [190, 20, 120]]];
+// Diverging scale on the theme's own poles (--cold blue ↔ --hot red) with a gray
+// midpoint, stepped into five action levels instead of blended, so each step reads
+// as its own colour. Steps checked with the dataviz palette validator per theme
+// (adjacent pairs ΔE ≥ 15, colour-blind ΔE ≥ 15; the gray midpoint is gray by design).
+export const RISK_STEPS = [
+  { lo: 0, hi: 0.2, label: 'Strong buy', dark: '#3a7ae8', light: '#1a56b8' },
+  { lo: 0.2, hi: 0.4, label: 'Buy', dark: '#86b6f7', light: '#5b95e8' },
+  { lo: 0.4, hi: 0.6, label: 'DCA', dark: '#76766f', light: '#5f5f5a', neutral: true },
+  { lo: 0.6, hi: 0.8, label: 'Slow / sell', dark: '#ff9a7a', light: '#ee8466' },
+  { lo: 0.8, hi: 1.01, label: 'Strong sell', dark: '#e0382c', light: '#b3241a' },
+];
+const isLight = () => document.documentElement.dataset.theme === 'light';
+const stepOf = r => RISK_STEPS[Math.max(0, Math.min(4, Math.floor(Math.max(0, r) * 5)))];
+const hexA = (hex, a) => (a >= 1 ? hex : `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${a})`);
 export function riskColor(r, a = 1) {
   if (!fin(r)) return `rgba(128,128,128,${a * 0.4})`;
-  const t = Math.max(0, Math.min(1, r));
-  let j = 1; while (j < RAMP.length - 1 && RAMP[j][0] < t) j++;
-  const [t0, c0] = RAMP[j - 1], [t1, c1] = RAMP[j], u = (t - t0) / (t1 - t0 || 1);
-  const c = c0.map((v, k) => Math.round(v + (c1[k] - v) * u));
-  return `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+  const S = stepOf(r);
+  return hexA(isLight() ? S.light : S.dark, a);
 }
-const rampCss = () => `linear-gradient(90deg,${RAMP.map(([t]) => `${riskColor(t)} ${t * 100}%`).join(',')})`;
-// Each 0.1 band of the chart background gets its own colour from the same ramp.
-const bandFill = B => riskColor((B.lo + Math.min(1, B.hi)) / 2, document.documentElement.dataset.theme === 'light' ? 0.2 : 0.24);
+// Background band tint: the step colour, faint; the neutral DCA zone stays clear.
+const bandFill = B => { const m = (B.lo + Math.min(1, B.hi)) / 2; return stepOf(m).neutral ? 'transparent' : riskColor(m, isLight() ? 0.13 : 0.16); };
+const stepBar = (h = 12) => `<div style="display:flex;gap:2px;height:${h}px;border-radius:6px;overflow:hidden">${RISK_STEPS.map(S => `<span style="flex:1;background:${riskColor((S.lo + Math.min(1, S.hi)) / 2)}"></span>`).join('')}</div>`;
 const sideChip = B => `<span class="chip ${B.side === 'buy' ? 'bottom' : B.side === 'sell' ? 'top' : 'mid'}"><i></i>${B.lo.toFixed(1)}–${Math.min(1, B.hi).toFixed(1)}</span>`;
 
 export function render(main, ctx) {
@@ -52,14 +59,14 @@ function body(el, M, X, src) {
   const tops = M.cycles.filter(c => c.k >= 1).map(c => ({ c, t: X.risk[c.top.i], b: c.bottom ? X.risk[c.bottom.i] : NaN }));
   const beat = S.cycles.filter(c => c.diff > 0).length;
   el.innerHTML = `
-  <div class="card"><div class="card-h"><h3>BTC price and ${esc(src.label.toLowerCase())}</h3><span class="sub">price on the left (log) · risk on the right · background bands coloured by risk level</span></div>
+  <div class="card"><div class="card-h"><h3>BTC price and ${esc(src.label.toLowerCase())}</h3><span class="sub">price on the left (log) · risk on the right · price and bands coloured by risk step: blue = buy, red = sell</span></div>
       <div class="chart" style="height:520px"><canvas id="rk-main"></canvas></div>
-      <div class="legend" style="margin-top:8px"><span><i style="background:${rampCss()};width:90px;height:6px"></i>Price, coloured by risk (0 → 1)</span><span><i style="background:var(--text)"></i>Risk (right axis)</span><span><i style="background:linear-gradient(90deg,${RISK_BANDS.map(b => bandFill(b)).join(',')});width:90px;height:8px"></i>Risk bands 0 → 1: buy below 0.4, sell from 0.7 (0.6–0.7 only slows buying)</span></div></div>
+      <div class="legend" style="margin-top:8px">${RISK_STEPS.map(S => `<span><i style="background:${riskColor((S.lo + Math.min(1, S.hi)) / 2)};height:4px"></i>${S.lo.toFixed(1)}–${Math.min(1, S.hi).toFixed(1)} ${esc(S.label)}</span>`).join('')}<span><i style="background:var(--muted);height:1px"></i>Risk (right axis)</span></div></div>
   <div class="grid g2 mt">
       <div class="card"><div class="kicker">${esc(src.label)} · as of ${M.G.dates[i]}</div>
         <div class="row" style="margin:8px 0 4px;gap:14px"><span class="big" style="color:${riskColor(r)}">${fin(r) ? r.toFixed(2) : '—'}</span>${B ? sideChip(B) : ''}</div>
         <div class="lead">${B ? `This week's action: <b>${esc(B.label)}</b>` : 'Not enough history yet.'}</div>
-        <div style="height:12px;border-radius:6px;margin-top:14px;background:${rampCss()}"></div>
+        <div style="margin-top:14px">${stepBar()}</div>
         <div style="position:relative;height:0">${fin(r) ? `<i style="position:absolute;left:${r * 100}%;top:-16px;width:4px;height:20px;border-radius:2px;background:var(--text);box-shadow:0 0 0 2px var(--surface-chart);transform:translateX(-2px)"></i>` : ''}</div>
         <div class="row note" style="justify-content:space-between;margin-top:5px"><span>0 · buy</span><span>0.5</span><span>sell · 1</span></div>
         <div class="note" style="margin-top:10px">Same measure at past turns: ${tops.map(x => `${cyc(x.c.k)} top <b class="t2">${fin(x.t) ? x.t.toFixed(2) : '—'}</b>${x.c.top.final ? '' : '?'}${x.c.bottom?.final ? `, bottom <b class="t2">${fin(x.b) ? x.b.toFixed(2) : '—'}</b>` : ''}`).join(' · ')}</div></div>
@@ -122,7 +129,7 @@ function drawMain(M, X) {
   const ch = plainChart(document.getElementById('rk-main'), {
     type: 'line',
     data: { datasets: [
-      { label: 'Risk', data: riskData, yAxisID: 'yr', borderColor: C.text, borderWidth: 1.3, pointRadius: 0, tension: 0, order: 2 },
+      { label: 'Risk', data: riskData, yAxisID: 'yr', borderColor: C.muted, borderWidth: 1, pointRadius: 0, tension: 0, order: 2 },
       { label: 'Price', data: priceData, yAxisID: 'y', borderWidth: 3, pointRadius: 0, tension: 0, order: 1,
         segment: { borderColor: s => riskColor(r[Math.round(s.p1.parsed.x)]) } },
     ] },
