@@ -20,6 +20,7 @@ AHR999, RSI, risk…), one composite, and an honest backtest of every one of the
 |---|---|
 | [Where am I?](#where-am-i) | Bottom / top zone right now, and how many indicators agree |
 | [Valuation zone](#valuation-zone) | Cheap / overheated vs the last 4 years, and what came next |
+| [Risk & dynamic DCA](#risk--dynamic-dca) | 0–1 risk metric with buy / sell bands, and a weekly buy-more / sell-some strategy vs plain DCA |
 | [Top & bottom zones](#top--bottom-zones) | Weekly zone map of every indicator since 2012 |
 | [Heatmaps](#heatmaps) | Seven big heat grids with written findings |
 | [Cycle overlay](#cycle-overlay) | Every cycle on one x-axis, indicator above price |
@@ -49,6 +50,14 @@ A port of the MVRV dashboard's tab, with the same rules.
 - **S1 / S2 / S3 scaled buying vs plain weekly DCA**, over rolling 4-year periods and per cycle, switchable between the four measures
 - The tracked hypothesis registered on 2026-11-22
 - A compact strip of the four gauges sits above every view
+
+### Risk & dynamic DCA
+A 0–1 risk metric split into ten 0.1 bands (blue = buy below 0.4, red = sell from 0.7), in the style of the risk charts in Benjamin Cowen's videos.
+- **Sources:** *Price risk* — (ln price − ln 374-day average) × (days since genesis)^0.395, rescaled 0–1 (a public rebuild, not the unpublished original) · *Cycle Heat* ÷ 100 (the 13 composite indicators) · *Blend* of the two
+- **Scale:** *Hindsight* (full-history min / max, like the published charts) or *Walk-forward* (only data known on each day)
+- Price coloured by risk with the risk line and bands on a second axis, today's band and action, and the BTC price at each band today
+- Share of days in each band and the next 12 months' return
+- **Dynamic DCA:** $100 a week; buy 3× / 2× / 1.5× (plus part of the saved cash) below 0.3, 1× up to 0.6, 0.5× to 0.7, then sell 1 / 3 / 5% of the stack a week. Compared with plain DCA per cycle and over the whole history. The multiples were chosen after seeing the results, so this is in-sample.
 
 ### Top & bottom zones
 - Weekly zone map of every indicator since 2012
@@ -154,6 +163,7 @@ Each completed top / bottom gets a grade from 0 to 3:
 | `js/extremes.js` | Cycle extremes, regression and zone days |
 | `js/heatmaps.js` | Heatmap analytics (pure) |
 | `js/valuation.js` | Valuation zone engine (mirrors the MVRV dashboard's `computeValuation`) |
+| `js/risk.js` | Risk metric (0–1), its bands and the dynamic DCA backtest (pure) |
 | `js/views/*.js` | One file per view |
 | `js/data.js` | Loads `data/*.json`, falling back to the live API per series |
 | `data/*.json` | Daily snapshots of the CoinTH API (column format) |

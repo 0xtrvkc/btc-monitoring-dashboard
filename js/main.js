@@ -15,11 +15,14 @@ import * as backtest from './views/backtest.js';
 import * as predictView from './views/predict.js';
 import * as method from './views/method.js';
 import * as valuation from './views/valuation.js';
+import * as riskView from './views/risk.js';
+import { computeRisk, bandOf } from './risk.js';
 import { computeValuation, VAL_SCHEMES, VAL_HYPOTHESIS, valZone } from './valuation.js';
 
 const VIEWS = {
   where: { mod: overview, label: 'Where am I?', ico: '◎', key: '1' },
   valuation: { mod: valuation, label: 'Valuation zone', ico: '◈', key: '2' },
+  risk: { mod: riskView, label: 'Risk & dynamic DCA', ico: '∆' },
   zones: { mod: zones, label: 'Top & bottom zones', ico: '⇅', key: '3' },
   heatmaps: { mod: heatmaps, label: 'Heatmaps', ico: '▦', key: '0' },
   overlay: { mod: overlayView, label: 'Cycle overlay', ico: '≋', key: '4' },
@@ -76,7 +79,7 @@ function renderSidebar() {
   const item = (hash, ico, lbl, val = '', dot = null) =>
     `<button class="side-item" data-go="#/${hash}" ${cur === hash ? 'aria-current="page"' : ''}>${dot ? `<span class="dot" style="background:${dot}"></span>` : `<span class="ico">${ico}</span>`}<span class="lbl">${esc(lbl)}</span>${val ? `<span class="val">${val}</span>` : ''}</button>`;
   let h = `<div class="side-h">Monitor</div>`;
-  for (const k of ['where', 'valuation', 'zones', 'heatmaps', 'overlay', 'clock', 'extremes', 'predict', 'backtest']) h += item(k, VIEWS[k].ico, VIEWS[k].label, `<kbd>${VIEWS[k].key}</kbd>`);
+  for (const k of ['where', 'valuation', 'risk', 'zones', 'heatmaps', 'overlay', 'clock', 'extremes', 'predict', 'backtest']) h += item(k, VIEWS[k].ico, VIEWS[k].label, VIEWS[k].key ? `<kbd>${VIEWS[k].key}</kbd>` : '');
   const groups = [...new Set(ALL_INDICATORS.map(x => x.group))];
   for (const g of groups) {
     h += `<div class="side-h">${esc(g)}</div>`;
@@ -161,6 +164,12 @@ function exportSummary() {
   line(`  Cycle Heat-scaled buying (${LH.dca.windows} periods): ` + VAL_SCHEMES.map(s => `${s.key} beat ${LH.dca.summary[s.key].beat}/${LH.dca.summary[s.key].n} median ${sg(LH.dca.summary[s.key].median)}`).join(' · '));
   line(`  Tracked hypothesis (registered ${VAL_HYPOTHESIS.registered}): ${VAL_HYPOTHESIS.text}`);
   line(`    Before registration: beat DCA in ${V.hypIn.beat}/${V.hypIn.n} · median ${sg(V.hypIn.median)} · since registration: ${V.hypLive.weeks} weeks${V.hypLive.weeks ? ' · ' + sg(V.hypLive.diff) + ' vs DCA' : ''} (read nothing until 52+ weeks)`);
+  line();
+  line('RISK METRIC (0 = buy … 1 = sell; ten 0.1 bands, see the Risk & dynamic DCA view)');
+  for (const [src, lbl] of [['price', 'Price risk (log price vs 374-day average × time^0.395, hindsight scale)'], ['heat', 'Cycle Heat ÷ 100'], ['blend', 'Blend']]) {
+    const X = computeRisk(M).get(src, 'hind'), B = bandOf(X.now);
+    line(`  ${lbl}: ${Number.isFinite(X.now) ? X.now.toFixed(2) : '—'} → ${B ? B.label : '—'}`);
+  }
   line();
   line('INDICATORS (value · 4y percentile · conventional zone · thresholds bottom/top)');
   for (const ind of INDICATORS) {
