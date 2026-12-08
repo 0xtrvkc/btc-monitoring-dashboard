@@ -17,7 +17,8 @@ export function riskColor(r, a = 1) {
   return `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 }
 const rampCss = () => `linear-gradient(90deg,${RAMP.map(([t]) => `${riskColor(t)} ${t * 100}%`).join(',')})`;
-const bandFill = B => (B.side === 'buy' ? `rgba(57,135,229,${0.04 + (0.4 - B.hi) * 0.3})` : B.side === 'sell' ? `rgba(208,59,59,${0.04 + (B.lo - 0.6) * 0.3})` : 'transparent');
+// Each 0.1 band of the chart background gets its own colour from the same ramp.
+const bandFill = B => riskColor((B.lo + Math.min(1, B.hi)) / 2, document.documentElement.dataset.theme === 'light' ? 0.2 : 0.24);
 const sideChip = B => `<span class="chip ${B.side === 'buy' ? 'bottom' : B.side === 'sell' ? 'top' : 'mid'}"><i></i>${B.lo.toFixed(1)}–${Math.min(1, B.hi).toFixed(1)}</span>`;
 
 export function render(main, ctx) {
@@ -51,9 +52,9 @@ function body(el, M, X, src) {
   const tops = M.cycles.filter(c => c.k >= 1).map(c => ({ c, t: X.risk[c.top.i], b: c.bottom ? X.risk[c.bottom.i] : NaN }));
   const beat = S.cycles.filter(c => c.diff > 0).length;
   el.innerHTML = `
-  <div class="card"><div class="card-h"><h3>BTC price and ${esc(src.label.toLowerCase())}</h3><span class="sub">price on the left (log) · risk on the right · blue bands = buy, red bands = sell</span></div>
+  <div class="card"><div class="card-h"><h3>BTC price and ${esc(src.label.toLowerCase())}</h3><span class="sub">price on the left (log) · risk on the right · background bands coloured by risk level</span></div>
       <div class="chart" style="height:520px"><canvas id="rk-main"></canvas></div>
-      <div class="legend" style="margin-top:8px"><span><i style="background:${rampCss()};width:90px;height:6px"></i>Price, coloured by risk (0 → 1)</span><span><i style="background:${rampCss()};width:60px"></i>Risk line (right axis), same colours</span><span><i style="background:${bandFill(RISK_BANDS[0])};height:8px"></i>Buy bands &lt; 0.4</span><span><i style="background:${bandFill(RISK_BANDS[9])};height:8px"></i>Sell bands ≥ 0.6 (0.6–0.7 only slows buying)</span></div></div>
+      <div class="legend" style="margin-top:8px"><span><i style="background:${rampCss()};width:90px;height:6px"></i>Price, coloured by risk (0 → 1)</span><span><i style="background:var(--text)"></i>Risk (right axis)</span><span><i style="background:linear-gradient(90deg,${RISK_BANDS.map(b => bandFill(b)).join(',')});width:90px;height:8px"></i>Risk bands 0 → 1: buy below 0.4, sell from 0.7 (0.6–0.7 only slows buying)</span></div></div>
   <div class="grid g2 mt">
       <div class="card"><div class="kicker">${esc(src.label)} · as of ${M.G.dates[i]}</div>
         <div class="row" style="margin:8px 0 4px;gap:14px"><span class="big" style="color:${riskColor(r)}">${fin(r) ? r.toFixed(2) : '—'}</span>${B ? sideChip(B) : ''}</div>
@@ -113,16 +114,15 @@ function drawMain(M, X) {
   });
   const A = {};
   RISK_BANDS.forEach((B, j) => {
-    if (B.side === 'mid') return;
     A['b' + j] = { type: 'box', yScaleID: 'yr', xScaleID: 'x', yMin: B.lo, yMax: Math.min(1, B.hi), backgroundColor: bandFill(B), borderWidth: 0, drawTime: 'beforeDatasetsDraw',
-      label: { display: true, content: B.side === 'buy' ? 'Buy' : B.lo >= 0.7 ? 'Sell' : 'Slow', position: { x: 'center', y: 'center' }, color: C.text2, font: { size: 11, weight: '600' } } };
+      label: { display: true, content: B.side === 'buy' ? 'Buy' : B.side === 'mid' ? 'DCA' : B.lo >= 0.7 ? 'Sell' : 'Slow', position: { x: 'center', y: 'center' }, color: C.text2, font: { size: 11, weight: '600' } } };
   });
   for (const v of [0.4, 0.6]) A['l' + v] = { type: 'line', yScaleID: 'yr', yMin: v, yMax: v, borderColor: v === 0.4 ? 'rgba(57,135,229,.7)' : 'rgba(208,59,59,.7)', borderWidth: 1.2 };
   Object.assign(A, cycleMarkers(M, from, to, { labels: false, extremes: false }));
   const ch = plainChart(document.getElementById('rk-main'), {
     type: 'line',
     data: { datasets: [
-      { label: 'Risk', data: riskData, yAxisID: 'yr', borderWidth: 1.6, segment: { borderColor: s => riskColor(r[Math.round(s.p1.parsed.x)], 0.9) }, pointRadius: 0, tension: 0, order: 2 },
+      { label: 'Risk', data: riskData, yAxisID: 'yr', borderColor: C.text, borderWidth: 1.3, pointRadius: 0, tension: 0, order: 2 },
       { label: 'Price', data: priceData, yAxisID: 'y', borderWidth: 3, pointRadius: 0, tension: 0, order: 1,
         segment: { borderColor: s => riskColor(r[Math.round(s.p1.parsed.x)]) } },
     ] },
