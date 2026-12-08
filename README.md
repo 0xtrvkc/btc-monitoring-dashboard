@@ -117,6 +117,7 @@ Price and date of each cycle's top and bottom.
 
 ### Indicator pages
 - Price, indicator and percentile stacked, with one crosshair
+- **Distribution:** histogram of the last 4 years (or all history) with a fitted bell curve, mean and ±1/2/3σ lines, today's z-score, and how far the real shape is from a bell (share within ±kσ, skew, kurtosis). Ratio indicators are fitted on a log scale. The zones still use percentile ranks; this card shows why
 - Zone bands, conventional and fitted lines
 - Cycle overlay, cycle clock and per-cycle table
 - Backtest by method
@@ -163,6 +164,7 @@ Each completed top / bottom gets a grade from 0 to 3:
 | `js/extremes.js` | Cycle extremes, regression and zone days |
 | `js/heatmaps.js` | Heatmap analytics (pure) |
 | `js/valuation.js` | Valuation zone engine (mirrors the MVRV dashboard's `computeValuation`) |
+| `js/stats.js` | Mean, σ, z-score, histogram and fitted normal curve for the Distribution card (pure) |
 | `js/risk.js` | Risk metric (0–1), its bands and the dynamic DCA backtest (pure) |
 | `js/views/*.js` | One file per view |
 | `js/data.js` | Loads `data/*.json`, falling back to the live API per series |
@@ -170,6 +172,7 @@ Each completed top / bottom gets a grade from 0 to 3:
 | `scripts/fetch_cointh.mjs` | Fetch and validate (never lets history go backwards or shrink) |
 | `scripts/check_engine.mjs` | Headless engine run: `node scripts/check_engine.mjs [id]` |
 | `scripts/check_heatmaps.mjs` | Headless heatmap run: `node scripts/check_heatmaps.mjs` |
+| `scripts/check_stats.mjs` | Headless distribution run: `node scripts/check_stats.mjs [all]` |
 | `.github/workflows/update-data.yml` | Daily refresh at 00:00 UTC (07:00 Bangkok) |
 | `vendor/` | Chart.js 4.4.1 and the annotation plugin (MIT) |
 
