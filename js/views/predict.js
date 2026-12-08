@@ -2,7 +2,7 @@
 import { HALVINGS } from '../config.js';
 import * as mc from './montecarlo.js';
 import { computePredictions, FAMILIES, PRED, median } from '../predict.js';
-import { esc, usd, pct, cyc, cycleColor, themeColors, plainChart, timePanel, group, pts, showTip, hideTip, tipRow, bindTips, compactNum, fin, cycleMarkers } from '../ui.js';
+import { esc, usd, pct, cyc, cycleColor, themeColors, plainChart, timePanel, group, joinGroup, pts, showTip, hideTip, tipRow, bindTips, compactNum, fin, cycleMarkers } from '../ui.js';
 
 const state = { tab: 'bottom', sort: 'family' };
 
@@ -275,17 +275,46 @@ function logChart(M, P, host) {
       ${L.length ? `<div class="callout" style="margin-top:10px">First entry ${L[0].date}: ${cyc(L[0].bottom.k)} bottom ${usd(L[0].bottom.price.v, true)} (${usd(L[0].bottom.price.lo, true)}–${usd(L[0].bottom.price.hi, true)})${L[0].bottom.date ? `, around ${L[0].bottom.date.v}` : ''}.</div>` : ''}`;
     return;
   }
-  host.innerHTML = `<div style="height:240px"><canvas id="pv-logc"></canvas></div>`;
-  const xs = L.map(r => M.G.index(r.date));
-  timePanel(document.getElementById('pv-logc'), {
-    M, xMin: xs[0], xMax: Math.max(xs.at(-1), xs[0] + 30), log: true,
-    datasets: [
-      { data: L.map((r, j) => ({ x: xs[j], y: r.bottom.price.lo })), borderWidth: 0, pointRadius: 0 },
-      { data: L.map((r, j) => ({ x: xs[j], y: r.bottom.price.hi })), borderWidth: 0, pointRadius: 0, backgroundColor: C.cold + '2a', fill: '-1' },
-      { data: L.map((r, j) => ({ x: xs[j], y: r.bottom.price.v })), borderColor: C.cold, borderWidth: 2 },
-      { data: L.map((r, j) => ({ x: xs[j], y: r.price })), borderColor: C.text2, borderWidth: 1.2 },
-    ],
+  const xs = L.map(r => M.G.index(r.date)), last = L.at(-1), x0 = xs[0], x1 = Math.max(xs.at(-1), x0 + 13);
+  const dd = i => new Date((M.G.first + i) * 864e5).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  host.innerHTML = `<div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:6px 16px;margin-bottom:8px">
+      <span class="note">${L.length} daily entries since ${L[0].date} · one added per run</span>
+      <span class="note">Latest (${last.date}): ${cyc(last.bottom.k)} bottom <b class="t2">${usd(last.bottom.price.v, true)}</b> (${usd(last.bottom.price.lo, true)}–${usd(last.bottom.price.hi, true)}) · BTC <b class="t2">${usd(last.price, true)}</b></span></div>
+    <div style="height:240px"><canvas id="pv-logc"></canvas></div>
+    <div class="legend" style="margin-top:6px"><span><i style="background:var(--text-2)"></i>BTC price that day</span><span><i style="background:var(--cold);height:3px"></i>Consensus bottom</span><span><i style="background:var(--cold);opacity:.25;height:8px"></i>Middle half of models</span></div>`;
+  const vals = L.flatMap(r => [r.price, r.bottom.price.lo, r.bottom.price.hi]);
+  const step = 5000, yMin = Math.floor(Math.min(...vals) * 0.97 / step) * step, yMax = Math.ceil(Math.max(...vals) * 1.03 / step) * step;
+  const byX = new Map(L.map((r, j) => [xs[j], r]));
+  const g = group('pv-log', x => {
+    const r = byX.get(Math.round(x)); if (!r) return '';
+    const b = r.bottom.price;
+    return `<div class="th">${r.date}</div>` + tipRow('BTC', usd(r.price), C.text2) + tipRow('Consensus bottom', usd(b.v), C.cold) + tipRow('Middle half', `${usd(b.lo, true)}–${usd(b.hi, true)}`) +
+      (r.bottom.date ? tipRow('Bottom date', r.bottom.date.v) : '');
   });
+  const ch = plainChart(document.getElementById('pv-logc'), {
+    type: 'line',
+    data: { datasets: [
+      { data: L.map((r, j) => ({ x: xs[j], y: r.bottom.price.lo })), borderWidth: 0 },
+      { data: L.map((r, j) => ({ x: xs[j], y: r.bottom.price.hi })), borderWidth: 0, backgroundColor: C.cold + '2a', fill: '-1' },
+      { data: L.map((r, j) => ({ x: xs[j], y: r.bottom.price.v })), borderColor: C.cold, borderWidth: 2.2 },
+      { data: L.map((r, j) => ({ x: xs[j], y: r.price })), borderColor: C.text2, borderWidth: 1.4 },
+    ] },
+    options: {
+      responsive: true, maintainAspectRatio: false, animation: false, parsing: false,
+      elements: { point: { radius: 0, hoverRadius: 0 }, line: { tension: 0 } },
+      interaction: { mode: 'nearest', intersect: false, axis: 'x' },
+      layout: { padding: { right: 8 } },
+      scales: {
+        x: { type: 'linear', min: x0, max: x1, grid: { color: C.grid, drawTicks: false }, border: { display: false },
+          ticks: { color: C.muted, maxRotation: 0, autoSkip: false, padding: 6, callback: v => dd(Math.round(v)) },
+          afterBuildTicks: s => { const n = x1 - x0, every = n <= 21 ? 3 : n <= 60 ? 7 : n <= 200 ? 30 : 90; const t = []; for (let i = x0; i <= x1; i += every) t.push({ value: i }); s.ticks = t; } },
+        y: { type: 'linear', min: yMin, max: yMax, grid: { color: C.grid, drawTicks: false }, border: { display: false },
+          ticks: { color: C.muted, padding: 8, stepSize: step, callback: v => '$' + compactNum(v) }, afterFit: s => { s.width = 54; } },
+      },
+      plugins: { legend: { display: false }, tooltip: { enabled: false }, crosshair: { group: g } },
+    },
+  });
+  joinGroup(g, ch);
 }
 
 function notes(P) {
