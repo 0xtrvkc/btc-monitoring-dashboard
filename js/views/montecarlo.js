@@ -1,6 +1,6 @@
 // Monte Carlo card on the Predictions page: fan chart, probabilities, sources, walk-forward calibration.
 import { monteCarlo, mcBacktest, MC } from '../montecarlo.js';
-import { esc, usd, pct, cyc, themeColors, plainChart, group, joinGroup, pts, tipRow, fin, compactNum, cycleMarkers, hLine, showTip, hideTip } from '../ui.js';
+import { esc, usd, pct, cyc, themeColors, plainChart, group, joinGroup, pts, tipRow, fin, compactNum, cycleMarkers, hLine, showTip, hideTip, cycleColor } from '../ui.js';
 
 const dateOf = (M, i) => new Date((M.G.first + i) * 864e5);
 const iso = (M, i) => dateOf(M, i).toISOString().slice(0, 10);
@@ -35,10 +35,13 @@ export function card(M) {
     </div>
 
     <div class="grid g2 mt">
-      <div>
+      <div style="display:flex;flex-direction:column">
         <div class="pv-tbl-h">Where the replay comes from</div>
         <div class="tbl-wrap compact"><table><thead><tr><th>Cycle</th><th>Same day then</th><th class="n" title="today's 1-year volatility ÷ that cycle's at the same point">Vol scale</th><th class="n" title="unscaled, over the same ${R.H} days">Then: low</th><th class="n">Then: end</th></tr></thead><tbody>${srcRows}</tbody></table></div>
         <div class="note" style="margin-top:8px">Each path is stitched from ${MC.BLOCK}-day blocks of these windows (shifted up to ±${MC.JITTER} days), a random cycle per block, with returns scaled by today's volatility (${(R.volNow * 100).toFixed(1)}%/day). With only ${R.analogs.length} source${R.analogs.length > 1 ? 's' : ''}, the bands are really ${R.analogs.length} histories remixed — they look more precise than ${R.analogs.length} examples can justify.</div>
+        <div class="pv-tbl-h" style="margin-top:16px">What each source did next, next to the replay median</div>
+        <div style="flex:1;min-height:220px;position:relative"><canvas id="mc-src"></canvas></div>
+        <div class="legend" style="margin-top:6px">${R.analogs.map(a => `<span><i style="background:${cycleColor(a.k)}"></i>${cyc(a.k)} from ${a.date}</span>`).join('')}<span><i style="background:var(--accent);height:3px"></i>Replay median (vol-scaled)</span></div>
       </div>
       <div>
         <div class="pv-tbl-h">Did the bands hold? Walk-forward test, ${MC.TEST_H}-day horizon</div>
@@ -51,6 +54,7 @@ export function card(M) {
 export function draw(M, root) {
   const R = monteCarlo(M); if (!R) return;
   fan(M, R, root.querySelector('#mc-fan'));
+  sources(M, R, root.querySelector('#mc-src'));
   setTimeout(() => { const T = mcBacktest(M); const host = root.querySelector('#mc-test'); if (host && T) { host.innerHTML = testHtml(M, T); calChart(M, T, host.querySelector('#mc-cal')); } }, 60);
 }
 
@@ -99,6 +103,50 @@ function fan(M, R, canvas) {
           afterBuildTicks: s => { s.ticks = [1e4, 2e4, 3e4, 5e4, 7e4, 1e5, 1.5e5, 2e5, 3e5, 5e5].filter(v => v >= s.min && v <= s.max).map(v => ({ value: v })); }, afterFit: s => { s.width = 54; } },
       },
       plugins: { legend: { display: false }, tooltip: { enabled: false }, crosshair: { group: gname }, annotation: { annotations: ann } },
+    },
+  });
+  joinGroup(gname, chart);
+}
+
+// Each source cycle's actual price path from the matching day (unscaled, × start price),
+// against the replay median from today, on the same days-ahead axis.
+function sources(M, R, canvas) {
+  if (!canvas) return;
+  const C = themeColors(), P = M.G.price, H = R.H;
+  const paths = R.analogs.map(a => {
+    const d = []; for (let s = 0; s <= H && a.i + s <= R.t; s += 2) if (fin(P[a.i + s])) d.push({ x: s, y: P[a.i + s] / P[a.i] });
+    return { a, d };
+  });
+  const med = R.C.days.map((d, s) => ({ x: d, y: R.C.q.p50[s] / R.p0 }));
+  const all = [...paths.flatMap(p => p.d.map(q => q.y)), ...med.map(q => q.y)];
+  const lo = Math.min(...all) * 0.9, hi = Math.max(...all) * 1.1;
+  const at = (d, x) => { let best = null; for (const q of d) { if (q.x > x) break; best = q; } return best; };
+  const gname = group('mc-src', x => {
+    const dd = Math.round(x); if (dd < 0 || dd > H) return '';
+    const m = at(med, dd);
+    return `<div class="th">day ${dd}</div>` + paths.map(p => { const q = at(p.d, dd); return q ? tipRow(cyc(p.a.k), pct(q.y - 1), cycleColor(p.a.k)) : ''; }).join('') +
+      (m ? tipRow('Replay median', pct(m.y - 1), C.accent) : '');
+  });
+  const chart = plainChart(canvas, {
+    type: 'line',
+    data: { datasets: [
+      ...paths.map(p => ({ data: p.d, borderColor: cycleColor(p.a.k), borderWidth: 1.5 })),
+      { data: med, borderColor: C.accent, borderWidth: 2.6 },
+    ] },
+    options: {
+      responsive: true, maintainAspectRatio: false, animation: false, parsing: false, normalized: true,
+      elements: { point: { radius: 0, hoverRadius: 0 }, line: { tension: 0 } },
+      interaction: { mode: 'nearest', intersect: false, axis: 'x' },
+      scales: {
+        x: { type: 'linear', min: 0, max: H, grid: { color: C.grid, drawTicks: false }, border: { display: false },
+          title: { display: true, text: 'days from the matching day', color: C.muted, font: { size: 11 } },
+          ticks: { color: C.muted, padding: 6, stepSize: 90, maxRotation: 0, callback: v => (v % 90 ? '' : v) } },
+        y: { type: 'logarithmic', min: lo, max: hi, grid: { color: C.grid, drawTicks: false }, border: { display: false },
+          ticks: { color: C.muted, padding: 8, callback: v => '×' + (v < 1 ? v.toFixed(2).replace(/0$/, '') : v) },
+          afterBuildTicks: s => { s.ticks = [0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 6, 8].filter(v => v >= s.min && v <= s.max).map(v => ({ value: v })); }, afterFit: s => { s.width = 54; } },
+      },
+      plugins: { legend: { display: false }, tooltip: { enabled: false }, crosshair: { group: gname },
+        annotation: { annotations: { one: { type: 'line', yMin: 1, yMax: 1, borderColor: C.muted, borderWidth: 1, borderDash: [3, 3] } } } },
     },
   });
   joinGroup(gname, chart);

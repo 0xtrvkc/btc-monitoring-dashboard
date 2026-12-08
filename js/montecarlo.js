@@ -187,7 +187,7 @@ export function monteCarlo(M) {
   const src = A.list.map(x => {
     const e = Math.min(x.asOf + H, t);
     let lo = Infinity; for (let i = x.asOf; i <= e; i++) if (fin(P[i])) lo = Math.min(lo, P[i]);
-    return { k: x.k, date: G.dates[x.asOf], scale: x.scale, volThen: x.volThen, days: e - x.asOf, minRet: lo / P[x.asOf] - 1, endRet: P[e] / P[x.asOf] - 1 };
+    return { k: x.k, i: x.asOf, date: G.dates[x.asOf], scale: x.scale, volThen: x.volThen, days: e - x.asOf, minRet: lo / P[x.asOf] - 1, endRet: P[e] / P[x.asOf] - 1 };
   });
 
   const v = { t, p0, H, endIdx: t + H, phase: A.phase, cycle: c, volNow: A.volNow, analogs: src, C, A: B, sumC: summ(C), sumA: summ(B), levels: lv, knownLow, ath: { i: ath, p: G.price[ath] } };
