@@ -48,11 +48,10 @@ function body(el, M, X, src) {
   const tops = M.cycles.filter(c => c.k >= 1).map(c => ({ c, t: X.risk[c.top.i], b: c.bottom ? X.risk[c.bottom.i] : NaN }));
   const beat = S.cycles.filter(c => c.diff > 0).length;
   el.innerHTML = `
-  <div class="grid g-wide">
-    <div class="card"><div class="card-h"><h3>BTC price and ${esc(src.label.toLowerCase())}</h3><span class="sub">price on the left (log) · risk on the right · blue bands = buy, red bands = sell</span></div>
-      <div class="chart" style="height:430px"><canvas id="rk-main"></canvas></div>
+  <div class="card"><div class="card-h"><h3>BTC price and ${esc(src.label.toLowerCase())}</h3><span class="sub">price on the left (log) · risk on the right · blue bands = buy, red bands = sell</span></div>
+      <div class="chart" style="height:520px"><canvas id="rk-main"></canvas></div>
       <div class="legend" style="margin-top:8px"><span><i style="background:linear-gradient(90deg,${riskColor(0)},${riskColor(0.5)},${riskColor(1)})"></i>Price, coloured by risk</span><span><i style="background:#f08a3a"></i>Risk (right axis)</span><span><i style="background:${bandFill(RISK_BANDS[0])};height:8px"></i>Buy bands &lt; 0.4</span><span><i style="background:${bandFill(RISK_BANDS[9])};height:8px"></i>Sell bands ≥ 0.6 (0.6–0.7 only slows buying)</span></div></div>
-    <div class="stack">
+  <div class="grid g2 mt">
       <div class="card"><div class="kicker">${esc(src.label)} · as of ${M.G.dates[i]}</div>
         <div class="row" style="margin:8px 0 4px;gap:14px"><span class="big" style="color:${riskColor(r)}">${fin(r) ? r.toFixed(2) : '—'}</span>${B ? sideChip(B) : ''}</div>
         <div class="lead">${B ? `This week's action: <b>${esc(B.label)}</b>` : 'Not enough history yet.'}</div>
@@ -66,7 +65,6 @@ function body(el, M, X, src) {
         </tbody></table></div>
         <div class="note" style="margin-top:8px">${state.src === 'blend' ? 'Holds Cycle Heat at today\'s value. ' : ''}The 374-day average moves slowly, so these levels hold for days, not months.</div>`
         : `<div class="note">Cycle Heat is a percentile of 13 on-chain and price indicators, so it can't be turned back into one price. Switch to Price risk or Blend to see levels.</div>`}</div>
-    </div>
   </div>
 
   <div class="grid g2 mt">
