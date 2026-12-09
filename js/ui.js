@@ -92,7 +92,12 @@ const crosshair = {
     ctx.beginPath(); ctx.moveTo(x, a.top); ctx.lineTo(x, a.bottom); ctx.stroke(); ctx.restore();
   },
 };
-if (window.Chart) { Chart.register(crosshair); Chart.defaults.font.family = css('--font') || 'system-ui'; }
+if (window.Chart) {
+  Chart.register(crosshair); Chart.defaults.font.family = css('--font') || 'system-ui';
+  // Never label an axis edge with an un-round value (e.g. "63.44%") just because min/max were padded.
+  Chart.defaults.scales.linear.ticks.includeBounds = false;
+  Chart.defaults.scales.logarithmic.ticks.includeBounds = false;
+}
 
 export function group(name, tooltip, { round = true, onLeave } = {}) { GROUPS[name] = { x: null, charts: [], tooltip, round, onLeave }; return name; }
 export function joinGroup(name, chart) { GROUPS[name].charts.push(chart); }

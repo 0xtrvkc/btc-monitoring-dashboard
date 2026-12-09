@@ -76,12 +76,13 @@ export function render(main, ctx, id) {
   <div class="card mt"><div class="card-h"><h3>Cycle overlay vs price</h3><span class="sub">every cycle on one axis · ▲ peaks ▼ bottoms for ${esc(ind.short)} and price</span></div><div id="ov"></div></div>
 
   <div class="card mt"><div class="card-h"><h3>Cycle extremes & regression</h3><span class="sub">▲ peak and ▼ bottom per cycle, fitted across cycles and projected to the next — each fit checked against earlier cycles only</span></div><div id="rg"></div></div>
-  <div class="card mt"><div class="card-h"><h3>Zone days</h3><span class="sub">how long ${esc(ind.short)} spent in each zone, per cycle</span></div><div id="zd"></div></div>
 
   <div class="grid g-wide mt">
-    <div class="card"><div class="card-h"><h3>Backtest by method</h3><span class="sub">score 0–3 per cycle, averaged · <a href="#/backtest/${ind.id}">full detail →</a></span></div>${methodTable(B)}</div>
+    <div class="card"><div class="card-h"><h3>Zone days</h3><span class="sub">how long ${esc(ind.short)} spent in each zone, per cycle</span></div><div id="zd"></div></div>
     <div class="card"><div class="card-h"><h3>Cycle clock</h3><span class="sub">one turn per cycle, 12 o'clock = halving</span></div><div id="clock"></div><div style="margin-top:6px">${clockLegend(M)}</div></div>
   </div>
+
+  <div class="card mt"><div class="card-h"><h3>Backtest by method</h3><span class="sub">score 0–3 per cycle, averaged · <a href="#/backtest/${ind.id}">full detail →</a></span></div>${methodTable(B)}</div>
 
   <div class="card mt"><div class="card-h"><h3>Each cycle</h3><span class="sub">value at the price extreme and when the indicator made its own extreme</span></div>${cycleTable(M, ind)}</div>
 `;
@@ -96,7 +97,7 @@ export function render(main, ctx, id) {
   renderRelation(main.querySelector('#rel'), M, ind);
   renderOverlay(main.querySelector('#ov'), M, ind, { idPrefix: 'iov' });
   renderRegression(main.querySelector('#rg'), M, ind);
-  renderZoneDays(main.querySelector('#zd'), M, ind);
+  renderZoneDays(main.querySelector('#zd'), M, ind, { stacked: true });
   const cm = clockModel(M, ind, 'value'), ck = renderClock(M, cm, { size: 400 });
   const el = main.querySelector('#clock'); el.innerHTML = ck.svg; ck.bind(el);
 }

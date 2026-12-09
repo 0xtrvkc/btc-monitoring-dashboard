@@ -12,13 +12,18 @@ export function renderRegression(host, M, ind) {
   const P = R.sides.peak, B = R.sides.bottom;
   const ms = P.models;
   const v = x => (fin(x) ? fmtVal(ind, x) : '—');
+  const src = M.series[ind.id]; let first = 0; while (first < src.length && !fin(src[first])) first++;
+  const coveredN = R.ex.filter(e => e.covered).length;
+  const since = coveredN < M.cycles.filter(c => c.k >= 1).length ? ` — ${esc(ind.short)} data starts ${M.G.dates[first] ?? '—'}` : '';
+  const anyFit = [P, B].some(S => !S.saturated && ms.some(m => S.fits[m]));
   const projRow = (S, side) => {
     if (S.saturated) return `<div class="callout">${side === 'peak' ? 'Peaks' : 'Bottoms'} hit the same bound every cycle (${v(S.finals[0][side].v)}) — nothing to fit; this indicator can't say how deep or high.</div>`;
-    if (!S.finals.length) return `<div class="note">No completed ${side}s with enough data.</div>`;
+    if (!S.finals.length) return `<div class="callout">No completed ${side} yet with enough data${since}.</div>`;
+    if (S.finals.length < 2) return `<div class="callout">Only one completed ${side} (${cyc(S.finals[0].k)}: ${v(S.finals[0][side].v)}). A fit needs at least two cycles${since}, so there is nothing to project yet.</div>`;
     const best = ms.filter(m => fin(S.mae[m])).sort((a, b) => S.mae[a] - S.mae[b])[0];
     return `<div class="kicker" style="margin-bottom:6px">${side === 'peak' ? '▲ Peak' : '▼ Bottom'} · ${cyc(S.target)} projection${S.soFar ? ` · so far ${v(S.soFar.v)}` : ''}</div>
       <div class="grid" style="grid-template-columns:repeat(${ms.length},minmax(0,1fr));gap:8px">${ms.map(m => `<div class="callout" style="padding:8px 10px">
-        <div class="note">${MODELS[m].label}${m === best ? ' · best so far' : ''}</div><div class="mid">${S.proj[m] != null ? v(S.proj[m]) : '<span class="muted" style="font-size:13px">below 0</span>'}</div>
+        <div class="note">${MODELS[m].label}${m === best ? ' · best so far' : ''}</div><div class="mid">${S.proj[m] != null ? v(S.proj[m]) : `<span class="muted" style="font-size:13px">${S.fits[m] ? (ind.bounds ? 'out of range' : 'below 0') : '—'}</span>`}</div>
         <div class="note">${S.implied[m] ? '≈ ' + usd(S.implied[m], true) + ' today' : fin(S.mae[m]) ? 'past error ±' + v(S.mae[m]) : ''}</div></div>`).join('')}</div>`;
   };
   const walk = (S, side) => {
@@ -34,10 +39,10 @@ export function renderRegression(host, M, ind) {
   host.innerHTML = `
     <div class="grid" style="grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px">
       <div><div class="chart" style="height:380px"><canvas id="${id}"></canvas></div>
-        <div class="legend" style="margin-top:8px">${ms.map(m => `<span><svg width="22" height="4"><line x1="0" y1="2" x2="22" y2="2" stroke="currentColor" stroke-width="2" stroke-dasharray="${MSTYLE[m].dash.join(' ')}"/></svg>${MODELS[m].label} <span class="muted">${esc(MODELS[m].desc)}</span></span>`).join('')}
-        <span><i style="background:var(--hot)"></i>peak fits</span><span><i style="background:var(--cold)"></i>bottom fits</span><span>▲ peak ▼ bottom · hollow = not final</span></div></div>
+        <div class="legend" style="margin-top:8px">${anyFit ? ms.map(m => `<span><svg width="22" height="4"><line x1="0" y1="2" x2="22" y2="2" stroke="currentColor" stroke-width="2" stroke-dasharray="${MSTYLE[m].dash.join(' ')}"/></svg>${MODELS[m].label} <span class="muted">${esc(MODELS[m].desc)}</span></span>`).join('') + `
+        <span><i style="background:var(--hot)"></i>peak fits</span><span><i style="background:var(--cold)"></i>bottom fits</span><span>× projection</span>` : ''}<span>▲ peak ▼ bottom · hollow = not final</span></div></div>
       <div class="stack">${projRow(P, 'peak')}${projRow(B, 'bottom')}
-        <div class="tbl-wrap compact">${walk(P, 'peak')}${walk(B, 'bottom')}</div>
+        ${walk(P, 'peak') || walk(B, 'bottom') ? `<div class="tbl-wrap compact">${walk(P, 'peak')}${walk(B, 'bottom')}</div>` : ''}
         <div class="note">Each row is predicted from <b>earlier cycles only</b> (needs 2). Green = closer than the naive guess "same as last cycle". "≈ $" is the BTC price that would put ${esc(ind.short)} at that value today.</div></div>
     </div>`;
 
@@ -58,8 +63,12 @@ export function renderRegression(host, M, ind) {
   ].filter(Boolean);
   const all = ds.flatMap(d => d.data.map(p => p.y)).filter(fin);
   const lo = Math.min(...all), hi = Math.max(...all);
+  const [bLo, bHi] = ind.bounds || [-Infinity, Infinity];
+  // pad past the data so markers on a bound (0 %, 100) aren't cut, but never label a tick outside the bounds
+  const yMin = lo - (hi - lo) * 0.08, yMax = hi + (hi - lo) * 0.08;
   const useLog = ind.log && lo > 0;
   const ann = {};
+  if (!anyFit && !P.saturated) ann.empty = { type: 'label', xValue: Math.max(1, (Math.min(...R.ex.filter(e => e.covered).map(e => e.k), M.cycles.at(-1).k)) / 2), yValue: lo + (hi - lo) / 2, content: [`Not enough cycles to fit`, `${coveredN} cycle${coveredN === 1 ? '' : 's'} of data${since ? ' (from ' + M.G.dates[first] + ')' : ''}`], color: C.muted, font: { size: 12 }, backgroundColor: 'transparent' };
   if (ind.top != null) ann.t = hLine(ind.top, C.hot, 'top line', [2, 4]);
   if (ind.bottom != null) ann.b = hLine(ind.bottom, C.cold, 'bottom line', [2, 4]);
   const live = M.cycles.at(-1).k;
@@ -70,9 +79,10 @@ export function renderRegression(host, M, ind) {
       responsive: true, maintainAspectRatio: false, animation: false,
       scales: {
         x: { type: 'linear', min: 0.5, max: maxK, grid: { color: C.grid }, border: { display: false }, afterBuildTicks: s => { s.ticks = []; for (let k = 1; k <= maxK; k++) s.ticks.push({ value: k }); }, ticks: { color: C.muted, callback: x => cyc(x) + ' ' + (M.cycles[x]?.startDate.slice(0, 4) || '(next)') } },
-        y: { type: useLog ? 'logarithmic' : 'linear', min: useLog ? undefined : lo - (hi - lo) * 0.08, max: useLog ? undefined : hi + (hi - lo) * 0.08, grid: { color: C.grid }, border: { display: false },
+        y: { type: useLog ? 'logarithmic' : 'linear', min: useLog ? undefined : yMin, max: useLog ? undefined : yMax, grid: { color: C.grid }, border: { display: false },
           ticks: { color: C.muted, maxTicksLimit: 8, callback: y => fmtVal(ind, y, true) }, afterFit: s => { s.width = 56; },
-          afterBuildTicks: useLog ? s => { const t = []; for (let e = -3; e <= 4; e++) for (const m of [1, 2, 3, 5]) { const y = m * 10 ** e; if (y >= s.min && y <= s.max) t.push({ value: y }); } s.ticks = t; } : undefined },
+          afterBuildTicks: useLog ? s => { const t = []; for (let e = -3; e <= 4; e++) for (const m of [1, 2, 3, 5]) { const y = m * 10 ** e; if (y >= s.min && y <= s.max) t.push({ value: y }); } s.ticks = t; }
+            : s => { s.ticks = s.ticks.filter(t => t.value >= bLo && t.value <= bHi); } },
       },
       plugins: { legend: { display: false }, annotation: { annotations: ann },
         tooltip: { enabled: false, external: ({ chart, tooltip }) => {
@@ -90,7 +100,7 @@ export function renderRegression(host, M, ind) {
 }
 
 // ───────── zone days card ─────────
-export function renderZoneDays(host, M, ind) {
+export function renderZoneDays(host, M, ind, { stacked = false } = {}) {
   const schemes = [ind.zones && ['named', 'Named zones'], (ind.top != null || ind.bottom != null) && ['lines', 'Conventional lines'], ind.id !== 'heat' && ['pct', '4y percentile']].filter(Boolean);
   if (!zdState.scheme || !schemes.some(s => s[0] === zdState.scheme)) zdState.scheme = schemes[0][0];
   const id = 'zd-' + ind.id.replace(/\W/g, '');
@@ -121,8 +131,8 @@ export function renderZoneDays(host, M, ind) {
     host.querySelector('#' + id + '-l').innerHTML = Z.bands.map(b => `<span><i style="background:${b.color};height:9px;width:12px"></i>${esc(b.label)}</span>`).join('');
   };
   host.innerHTML = `<div class="row" style="margin:-4px 0 10px"><div class="seg" id="${id}-s">${schemes.map(([k, l]) => `<button data-k="${k}" aria-pressed="${zdState.scheme === k}">${l}</button>`).join('')}</div></div>
-    <div class="grid" style="grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:20px">
-      <div><div class="chart" style="height:230px"><canvas id="${id}"></canvas></div><div class="legend" style="margin-top:6px" id="${id}-l"></div></div>
+    <div class="grid" style="grid-template-columns:${stacked ? 'minmax(0,1fr)' : 'minmax(0,1fr) minmax(0,1.6fr)'};gap:${stacked ? 14 : 20}px">
+      <div><div class="chart" style="height:${stacked ? 190 : 230}px"><canvas id="${id}"></canvas></div><div class="legend" style="margin-top:6px" id="${id}-l"></div></div>
       <div><div class="tbl-wrap compact" id="${id}-t"></div><div class="note" style="margin-top:6px">Days with data in each zone per halving cycle; ← = where it is today. Average price is a descriptive comparison, not an entry or exit target.</div></div>
     </div>`;
   host.querySelectorAll(`#${id}-s button`).forEach(b => b.onclick = () => { zdState.scheme = b.dataset.k; host.querySelectorAll(`#${id}-s button`).forEach(x => x.setAttribute('aria-pressed', x === b)); draw(); });
