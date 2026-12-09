@@ -22,7 +22,7 @@ AHR999, RSI, risk…), one composite, and an honest backtest of every one of the
 | [Valuation zone](#valuation-zone) | Cheap / overheated vs the last 4 years, and what came next |
 | [Risk & dynamic DCA](#risk--dynamic-dca) | 0–1 risk metric with buy / sell bands, and a weekly buy-more / sell-some strategy vs plain DCA |
 | [Top & bottom zones](#top--bottom-zones) | Weekly zone map of every indicator since 2012 |
-| [Heatmaps](#heatmaps) | Seven big heat grids with written findings |
+| [Heatmaps](#heatmaps) | Eight big heat grids with written findings |
 | [Cycle overlay](#cycle-overlay) | Every cycle on one x-axis, indicator above price |
 | [Cycle clock](#cycle-clock) | One polar turn per cycle |
 | [Cycle extremes](#cycle-extremes) | Peaks / bottoms per cycle, fitted and projected |
@@ -65,7 +65,7 @@ A 0–1 risk metric split into ten 0.1 bands (blue = buy below 0.4, red = sell f
 - Board showing the distance to each line
 
 ### Heatmaps
-Seven large heat grids you can hover. Each one explains what it shows and how to read it, and lists findings written from today's data.
+Eight large heat grids you can hover. Each one explains what it shows and how to read it, and lists findings written from today's data.
 
 | Heatmap | What it shows |
 |---|---|
@@ -74,6 +74,7 @@ Seven large heat grids you can hover. Each one explains what it shows and how to
 | **Monthly returns** | Calendar of monthly returns, plus seasonality split by halving-year type (H, H+1, H+2, H−1). |
 | **Cycle months** | Drawdown from the cycle high, return, or multiple of the halving-day price. Every cycle is aligned to its halving. One column per month, week or day. |
 | **Independent signals** | Clustered correlation matrix of the indicators (levels or 4-week changes) and the effective number of independent signals. |
+| **Cointegration** | Engle-Granger p-value for every pair of BTC price and the anchors behind the ratio indicators (realized price, LTH realized price, CVDD, production cost, 200-day / 2-year / 4-year MA, AHR999 base), in logs, weekly. Hover for β, the half-life of the gap and today's gap in σ. |
 | **Buy year × sell year** | Annualised return for every buy year / sell year pair. |
 | **Daily calendar** | One row per year, one pixel per day, for any indicator. Halvings and cycle turns are ticked. |
 
@@ -118,6 +119,10 @@ Price and date of each cycle's top and bottom.
 ### Indicator pages
 - Price, indicator and percentile stacked, with one crosshair
 - **Distribution:** histogram of the last 4 years (or all history) with a fitted bell curve, mean and ±1/2/3σ lines, today's z-score, and how far the real shape is from a bell (share within ±kσ, skew, kurtosis). Ratio indicators are fitted on a log scale. The zones still use percentile ranks; this card shows why
+- **Relationship with price** (weekly samples):
+  - Correlation of weekly changes with BTC's log return: full history (Pearson and Spearman), rolling 52 weeks, and at leads / lags of ±26 weeks with a ±1.96/√n noise band. Levels are never correlated, because two trends correlate by accident
+  - Augmented Dickey-Fuller test on the indicator's level (ln level for ratios): p-value and half-life of mean reversion
+  - For ratio indicators: Engle-Granger cointegration of ln price on ln anchor, with β, p-value, half-life of the spread and today's spread in σ. p-values use MacKinnon's response surfaces
 - Zone bands, conventional and fitted lines
 - Cycle overlay, cycle clock and per-cycle table
 - Backtest by method
@@ -164,7 +169,8 @@ Each completed top / bottom gets a grade from 0 to 3:
 | `js/extremes.js` | Cycle extremes, regression and zone days |
 | `js/heatmaps.js` | Heatmap analytics (pure) |
 | `js/valuation.js` | Valuation zone engine (mirrors the MVRV dashboard's `computeValuation`) |
-| `js/stats.js` | Mean, σ, z-score, histogram and fitted normal curve for the Distribution card (pure) |
+| `js/stats.js` | Mean, σ, z-score, histogram and fitted normal curve for the Distribution card; Pearson / Spearman (pure) |
+| `js/coint.js` | OLS, ADF and Engle-Granger tests (MacKinnon p-values), rolling / lagged correlation with price, pairwise anchor matrix (pure) |
 | `js/risk.js` | Risk metric (0–1), its bands and the dynamic DCA backtest (pure) |
 | `js/views/*.js` | One file per view |
 | `js/data.js` | Loads `data/*.json`, falling back to the live API per series |
@@ -173,6 +179,7 @@ Each completed top / bottom gets a grade from 0 to 3:
 | `scripts/check_engine.mjs` | Headless engine run: `node scripts/check_engine.mjs [id]` |
 | `scripts/check_heatmaps.mjs` | Headless heatmap run: `node scripts/check_heatmaps.mjs` |
 | `scripts/check_stats.mjs` | Headless distribution run: `node scripts/check_stats.mjs [all]` |
+| `scripts/check_coint.mjs` | Self-tests on simulated data, then correlation / cointegration per indicator: `node scripts/check_coint.mjs [pairs]` |
 | `.github/workflows/update-data.yml` | Daily refresh at 00:00 UTC (07:00 Bangkok) |
 | `vendor/` | Chart.js 4.4.1 and the annotation plugin (MIT) |
 

@@ -4,6 +4,9 @@
 
 import { INDICATORS, ALL_INDICATORS, HALVINGS } from './config.js';
 import { cycleOf } from './engine.js';
+import { pearson, spearman } from './stats.js';
+
+export { pearson, spearman }; // moved to stats.js; re-exported for existing callers
 
 const fin = Number.isFinite;
 export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -31,23 +34,6 @@ export function stats(arr) {
     p10: quantile(a, 0.1), p90: quantile(a, 0.9), min: a[0], max: a[n - 1],
   };
 }
-function ranks(a) {
-  const idx = a.map((v, i) => i).sort((x, y) => a[x] - a[y]), r = new Float64Array(a.length);
-  for (let j = 0; j < idx.length;) {
-    let k = j; while (k + 1 < idx.length && a[idx[k + 1]] === a[idx[j]]) k++;
-    const avg = (j + k) / 2; for (let m = j; m <= k; m++) r[idx[m]] = avg;
-    j = k + 1;
-  }
-  return r;
-}
-export function pearson(x, y) {
-  const n = x.length; if (n < 3) return NaN;
-  let mx = 0, my = 0; for (let i = 0; i < n; i++) { mx += x[i]; my += y[i]; } mx /= n; my /= n;
-  let sxy = 0, sxx = 0, syy = 0;
-  for (let i = 0; i < n; i++) { const a = x[i] - mx, b = y[i] - my; sxy += a * b; sxx += a * a; syy += b * b; }
-  return sxx > 0 && syy > 0 ? sxy / Math.sqrt(sxx * syy) : NaN;
-}
-export const spearman = (x, y) => pearson(ranks(x), ranks(y));
 
 // Year → position in the 4-year halving rhythm (0 = halving year … 3 = year before the next).
 export function phaseOfYear(y) {

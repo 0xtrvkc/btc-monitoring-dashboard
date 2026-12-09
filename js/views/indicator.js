@@ -8,6 +8,7 @@ import { clockModel, renderClock, clockLegend } from '../clock.js';
 import { renderOverlay } from '../overlay.js';
 import { renderRegression, renderZoneDays } from './extremes.js';
 import { distribution, describeShape, SIGMA_NORMAL } from '../stats.js';
+import { renderRelation } from './relation.js';
 
 export function render(main, ctx, id) {
   const { M } = ctx;
@@ -69,6 +70,9 @@ export function render(main, ctx, id) {
     <div class="right"><div class="seg" id="dwin"><button data-w="4Y" aria-pressed="true">4Y</button><button data-w="All" aria-pressed="false">All</button></div></div></div>
     <div id="dist"></div></div>
 
+  <div class="card mt"><div class="card-h"><h3>Relationship with price</h3><span class="sub">weekly samples · correlation of weekly changes · unit-root test${ind.pe ? ` · cointegration of price with ${esc(ind.anchor || 'its anchor')}` : ''}</span></div>
+    <div id="rel"></div></div>
+
   <div class="card mt"><div class="card-h"><h3>Cycle overlay vs price</h3><span class="sub">every cycle on one axis · ▲ peaks ▼ bottoms for ${esc(ind.short)} and price</span></div><div id="ov"></div></div>
 
   <div class="card mt"><div class="card-h"><h3>Cycle extremes & regression</h3><span class="sub">▲ peak and ▼ bottom per cycle, fitted across cycles and projected to the next — each fit checked against earlier cycles only</span></div><div id="rg"></div></div>
@@ -89,6 +93,7 @@ export function render(main, ctx, id) {
   const drawD = w => renderDistribution(main.querySelector('#dist'), M, ind, w);
   main.querySelectorAll('#dwin button').forEach(b => b.onclick = () => { main.querySelectorAll('#dwin button').forEach(x => x.setAttribute('aria-pressed', x === b)); drawD(b.dataset.w); });
   drawD('4Y');
+  renderRelation(main.querySelector('#rel'), M, ind);
   renderOverlay(main.querySelector('#ov'), M, ind, { idPrefix: 'iov' });
   renderRegression(main.querySelector('#rg'), M, ind);
   renderZoneDays(main.querySelector('#zd'), M, ind);

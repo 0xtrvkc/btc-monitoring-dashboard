@@ -18,6 +18,25 @@ export function normalCdf(z) {
   const erf = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x);
   return z >= 0 ? (1 + erf) / 2 : (1 - erf) / 2;
 }
+// Ranks with ties averaged (for Spearman).
+export function ranks(a) {
+  const idx = a.map((v, i) => i).sort((x, y) => a[x] - a[y]), r = new Float64Array(a.length);
+  for (let j = 0; j < idx.length;) {
+    let k = j; while (k + 1 < idx.length && a[idx[k + 1]] === a[idx[j]]) k++;
+    const avg = (j + k) / 2; for (let m = j; m <= k; m++) r[idx[m]] = avg;
+    j = k + 1;
+  }
+  return r;
+}
+export function pearson(x, y) {
+  const n = x.length; if (n < 3) return NaN;
+  let mx = 0, my = 0; for (let i = 0; i < n; i++) { mx += x[i]; my += y[i]; } mx /= n; my /= n;
+  let sxy = 0, sxx = 0, syy = 0;
+  for (let i = 0; i < n; i++) { const a = x[i] - mx, b = y[i] - my; sxy += a * b; sxx += a * a; syy += b * b; }
+  return sxx > 0 && syy > 0 ? sxy / Math.sqrt(sxx * syy) : NaN;
+}
+export const spearman = (x, y) => pearson(ranks(x), ranks(y));
+
 export const normalPdf = (x, mu, sd) => Math.exp(-0.5 * ((x - mu) / sd) ** 2) / (sd * Math.sqrt(2 * Math.PI));
 
 // Moments of a plain array of finite numbers.

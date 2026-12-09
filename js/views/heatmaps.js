@@ -1,4 +1,4 @@
-// Heatmaps: seven large, fully hoverable heat grids, each with a written
+// Heatmaps: eight large, fully hoverable heat grids, each with a written
 // explanation and findings generated from the current data (they update daily
 // with the snapshot, nothing below is hard-coded commentary).
 import { ALL_INDICATORS, HALVINGS } from '../config.js';
@@ -6,6 +6,7 @@ import {
   MONTHS, PHASES, HORIZONS, CYCLE_MONTHS, MONTH_DAYS,
   monthlyCalendar, cycleMonths, phaseHeat, forwardDeciles, correlation, holdingMatrix, dailyCalendar,
 } from '../heatmaps.js';
+import { cointMatrix } from '../coint.js';
 import { fin, esc, usd, cyc, themeColors, tipRow, showTip, hideTip } from '../ui.js';
 
 const state = { fh: 365, fm: 'median', fsort: 'rho', dm: 'avg', cm: 'dd', cmr: 'month', cr: 'level', cal: 'heat' };
@@ -130,7 +131,7 @@ export function render(main, ctx) {
   const { M, W } = ctx;
   main.innerHTML = `
   <div class="page-h"><div><h1>Heatmaps</h1>
-    <p>Seven ways to look at ${+W.date.slice(0, 4) - 2011}+ years of Bitcoin at once: what each indicator reading was followed by, how indicators move through the halving cycle, seasonality, cycle-aligned drawdowns, how many <i>independent</i> signals the dashboard really has, every buy-year × sell-year outcome, and a day-by-day calendar. Hover any cell for its full detail. Every finding below is computed from the data as of ${W.date} and changes as the data does.</p></div></div>
+    <p>Eight ways to look at ${+W.date.slice(0, 4) - 2011}+ years of Bitcoin at once: what each indicator reading was followed by, how indicators move through the halving cycle, seasonality, cycle-aligned drawdowns, how many <i>independent</i> signals the dashboard really has, which cost bases price stays tied to, every buy-year × sell-year outcome, and a day-by-day calendar. Hover any cell for its full detail. Every finding below is computed from the data as of ${W.date} and changes as the data does.</p></div></div>
   <div class="card hm-key"><div class="card-h"><h3>Key findings</h3><span class="sub">the headline from each heatmap below · ${W.date}</span></div><div class="hm-tiles" id="hm-key"></div></div>
   ${card('fwd', 'What came next — forward return by indicator reading', 'rows = indicator · columns = its 4-year percentile, cheap → hot · cell = BTC return over the next N days', `
      ${seg('fh', 'fh', HORIZONS.map(h => [h, h >= 365 ? h / 365 + 'y' : h + 'd']))}
@@ -147,13 +148,14 @@ export function render(main, ctx) {
        ${seg('cr', 'cr', [['level', 'Levels'], ['change', '4-week changes']])}`, true)}
     ${card('hold', 'Buy year × sell year', 'annualised return buying the first close of the row year, selling at the first close of the column year', '', true)}
   </div>
+  ${card('coi', 'Cointegration — price and its anchors', 'rows = y, columns = x in ln y = α + β · ln x · cell = Engle-Granger p-value (green = the two stay tied) · weekly samples', '')}
   ${card('day', 'Daily calendar — one row per year, one column per day', 'cell = 4-year percentile that day · white ticks = halvings · red / blue ticks = cycle top / bottom', `
      <select class="sel" id="cal-ind" aria-label="Indicator">${ALL_INDICATORS.map(x => `<option value="${x.id}" ${x.id === state.cal ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>`)}
   <div class="footer">Historical, descriptive analysis of three completed halving cycles and one live one. Overlapping windows, few independent episodes: treat every pattern as a hypothesis, not a rule. Not financial advice.</div>`;
 
   const draw = {
     fwd: () => drawForward(main, M), dna: () => drawDna(main, M), cal: () => drawCalendar(main, M), cm: () => drawCycleMonths(main, M),
-    cor: () => drawCorrelation(main, M), hold: () => drawHolding(main, M), day: () => drawDaily(main, M),
+    cor: () => drawCorrelation(main, M), coi: () => drawCoint(main, M), hold: () => drawHolding(main, M), day: () => drawDaily(main, M),
   };
   bindSeg(main, 'fh', 'fh', () => { draw.fwd(); keyFindings(main, M); }, true);
   bindSeg(main, 'fm', 'fm', draw.fwd);
@@ -458,6 +460,47 @@ function drawCorrelation(main, M) {
   ].map(li).join('');
 }
 
+// ═════════════════════ 5b. cointegration ═════════════════════
+const pTxt = p => (!fin(p) ? '—' : p < 0.001 ? '<.001' : p < 0.01 ? '<.01' : p.toFixed(2).replace(/^0/, ''));
+const pCol = p => (!fin(p) ? null : mix(MIDC(), POS, Math.min(1, Math.max(0, -Math.log10(Math.max(p, 1e-4)) - 1) / 2)));
+const hlTxt = hl => (hl === Infinity ? 'never' : !fin(hl) ? '—' : hl * 7 >= 365 ? (hl * 7 / 365).toFixed(1) + ' years' : Math.round(hl * 7) + ' days');
+function drawCoint(main, M) {
+  const K = memo(M, 'coi', () => cointMatrix(M)), S = K.series, n = S.length, host = main.querySelector('#hm-coi');
+  const cell = Math.max(44, Math.min(84, Math.floor(((host.clientWidth || 900) - 150) / n)));
+  heatGrid(host, {
+    rows: S.map((s, a) => ({ label: s.name, bold: a === 0 })), cols: S.map(s => ({ label: s.short })),
+    labelW: 150, rowH: 30, cellW: cell, headH: 30, font: 11,
+    cell: (a, b) => {
+      if (a === b) return { fill: null, text: '' };
+      const c = K.cells[a][b];
+      if (!c) return { fill: null, tip: `<div class="th">${esc(S[a].name)} ~ ${esc(S[b].name)}</div><div class="muted">Under 2 years of overlapping history.</div>` };
+      return { fill: pCol(c.p), text: pTxt(c.p), bold: c.p < 0.05,
+        tip: `<div class="th">ln ${esc(S[a].name)} ~ ln ${esc(S[b].name)}</div>` + tipRow('β (slope)', c.beta.toFixed(3)) + tipRow('R²', c.r2.toFixed(3)) +
+          tipRow('Engle-Granger stat', c.stat.toFixed(2)) + tipRow('5% critical value', c.crit5.toFixed(2)) + tipRow('p-value', pTxt(c.p)) +
+          tipRow('Half-life of the gap', hlTxt(c.halfLife)) + tipRow('Gap today', (c.zNow >= 0 ? '+' : '−') + Math.abs(c.zNow).toFixed(2) + 'σ') + tipRow('Weeks', c.n + ' since ' + c.from) };
+    },
+  });
+  main.querySelector('#leg-coi').innerHTML = legendBar(gradient(t => pCol(10 ** (-1 - 2 * t))), 'p ≥ 0.10 · no tie', '', 'p ≤ 0.001 · tied', '<span class="muted">bold = significant at 5%</span>');
+  const txt = main.querySelector('#txt-coi');
+  if (!txt.innerHTML) txt.innerHTML = explain(
+    'Two series are <b>cointegrated</b> when each wanders without a fixed average, but a fixed combination of them does not: they can drift apart for a while, and the gap closes again. Each cell regresses the row series on the column series (in logs) and runs an augmented Dickey-Fuller test on what is left over (the Engle-Granger test). The anchors are the price levels behind the ratio indicators: realized price behind MVRV, CVDD, the moving averages and so on.',
+    'Read along the <b>Price</b> row: a green cell means price has stayed tied to that anchor, so the ratio indicator built on it has a stable centre to return to. A grey cell means the gap has drifted, and the indicator\'s "normal" range has shifted over time. The test is not symmetric, so the two cells of a pair can differ; trust a tie more when both are green. Hover for β (1 = the plain ratio) and the half-life of the gap.',
+    'ins-coi');
+  const P = S.map((s, b) => ({ s, c: K.cells[0][b] })).filter(o => o.c);
+  const tied = P.filter(o => o.c.p < 0.05).sort((x, y) => x.c.p - y.c.p), loose = P.filter(o => o.c.p >= 0.05).sort((x, y) => y.c.p - x.c.p);
+  const both = [];
+  for (let a = 1; a < n; a++) for (let b = a + 1; b < n; b++) { const u = K.cells[a][b], v = K.cells[b][a]; if (u && v && u.p < 0.05 && v.p < 0.05) both.push(`${esc(S[a].short)} ~ ${esc(S[b].short)}`); }
+  const stat = S.map((s, a) => ({ s, A: K.own[a] })).filter(o => o.A && o.A.p < 0.05);
+  main.querySelector('#ins-coi').innerHTML = [
+    tied.length ? `Price is cointegrated with <b>${tied.map(o => `${esc(o.s.name)}</b> (p ${pTxt(o.c.p)}, β ${o.c.beta.toFixed(2)}, gap half-life ${hlTxt(o.c.halfLife)})`).join(', <b>')}.` : 'Price is not cointegrated with any anchor at 5%.',
+    loose.length ? `Not tied at 5%: ${loose.map(o => `${esc(o.s.name)} (p ${pTxt(o.c.p)})`).join(', ')}. Ratios on these anchors have no fixed centre, which is one reason their peaks shrink from cycle to cycle.` : null,
+    both.length ? `Tied in both directions: ${both.slice(0, 6).join(', ')}${both.length > 6 ? ` and ${both.length - 6} more` : ''}.` : null,
+    'Moving averages are built from price itself, so part of their tie is mechanical. Realized price, LTH realized price, CVDD and production cost come from separate data (on-chain or mining), so a tie there is the more meaningful result.',
+    stat.length ? `Caution: ${stat.map(o => esc(o.s.name)).join(', ')} ${stat.length === 1 ? 'itself looks' : 'themselves look'} stationary on a plain ADF test (p < 0.05). For ln price that comes from growth slowing as it rose, not from mean reversion, but it weakens the Engle-Granger assumptions.` : null,
+    `About ${Math.round(Math.max(...P.map(o => o.c.n)) / 208)} halving cycles of weekly data: few independent swings, so these p-values are rough.`,
+  ].filter(Boolean).map(li).join('');
+}
+
 // ═════════════════════ 6. buy × sell ═════════════════════
 function drawHolding(main, M) {
   const K = memo(M, 'hold', () => holdingMatrix(M)), host = main.querySelector('#hm-hold');
@@ -540,6 +583,13 @@ function drawDaily(main, M) {
 const fmtV = v => (!fin(v) ? '—' : Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 10 ? v.toFixed(1) : v.toFixed(3));
 
 // ═════════════════════ key findings ═════════════════════
+function coiTile(M) {
+  const K = memo(M, 'coi', () => cointMatrix(M)), row = K.series.map((s, b) => ({ s, c: K.cells[0][b] })).filter(o => o.c);
+  if (!row.length) return null;
+  const tied = row.filter(o => o.c.p < 0.05).sort((x, y) => x.c.p - y.c.p);
+  return { k: 'Price stays tied to', v: `${tied.length} <small>of ${row.length} anchors</small>`, s: tied.length ? `cointegrated at 5%: ${tied.slice(0, 4).map(o => esc(o.s.short)).join(', ')}${tied.length > 4 ? '…' : ''}` : 'no anchor passes the Engle-Granger test at 5%', go: 'coi' };
+}
+
 function keyFindings(main, M) {
   const h = state.fh, F = memo(M, 'fwd' + h, () => forwardDeciles(M, h)), comp = F[0];
   const Kc = memo(M, 'cor' + state.cr, () => correlation(M, state.cr)), cal = memo(M, 'cal', () => monthlyCalendar(M)), Y = memo(M, 'cm', () => cycleMonths(M));
@@ -553,6 +603,7 @@ function keyFindings(main, M) {
   const tiles = [
     nowC && nowC.n ? { k: `Cycle Heat now ${comp.now.toFixed(0)} → next ${hz}`, v: ret(nowC.median), s: `median after the ${nowC.episodes} past episode${nowC.episodes === 1 ? '' : 's'} in bucket ${binLabel(comp.nowBin)} · up ${Math.round(nowC.up * 100)}% of days`, go: 'fwd' } : null,
     best ? { k: `Best single sorter (${hz})`, v: esc(best.ind.short), s: `ρ ${best.rho.toFixed(2)} · cheapest 20% → ${ret(best.low.median)}, hottest 20% → ${ret(best.high.median)}`, go: 'fwd' } : null,
+    coiTile(M),
     { k: 'Independent signals', v: `${Kc.effN.toFixed(1)} <small>of ${Kc.keep.length}</small>`, s: `one common factor explains ${Math.round(Kc.pc1 * 100)}% of the indicators' ${state.cr === 'level' ? 'levels' : 'changes'}`, go: 'cor' },
     { k: `This is a ${ph[curPh].short} year`, v: ret(ph[curPh].annual.median), s: `median full-year return of past ${ph[curPh].plural} (${ph[curPh].years.filter(y => y < cal.years.at(-1).y).join(', ')}) · ${cal.years.at(-1).y} so far ${ret(cal.years.at(-1).annual)}`, go: 'cal' },
     L ? { k: `${cyc(L.k)} month ${Y.nowMonth}`, v: sg(L.cells[Math.min(Y.nowMonth, L.cells.length - 1)]?.dd), s: `from the cycle high · past bottoms at m${done.map(r => r.bottomMonth).join(', m')} with ${done.map(r => sg(Math.min(...r.cells.filter(Boolean).map(k => k.dd)))).join(', ')}`, go: 'cm' } : null,

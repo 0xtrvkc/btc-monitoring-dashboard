@@ -96,10 +96,12 @@ const r = (a, b) => (a && b && b > 0 ? a / b : NaN);
   pe        price exponent: value ∝ price^pe at a fixed date, so the price that
             would put the indicator on a threshold today is price × (thr/value)^(1/pe).
             Moving averages drift slowly, so these levels are good for days, not months.
+  anchor    for pe indicators: name of the price level the ratio is taken against
+            (ln anchor = ln price − ln value / pe). Used by the cointegration tests (coint.js).
 */
 export const INDICATORS = [
   {
-    id: 'mvrv', pe: 1, src: 'mvrv', name: 'MVRV', short: 'MVRV', group: 'On-chain valuation',
+    id: 'mvrv', pe: 1, anchor: 'Realized price', src: 'mvrv', name: 'MVRV', short: 'MVRV', group: 'On-chain valuation',
     value: d => d.mvrv, dir: 1, log: true, top: 3.5, bottom: 1, fmt: 'ratio', composite: true,
     desc: 'Market value ÷ realized value (the average on-chain cost basis). Above 1 the average coin is in profit.',
     zones: [
@@ -127,12 +129,12 @@ export const INDICATORS = [
     desc: '(Market cap − realized cap) ÷ standard deviation of market cap. Scales MVRV by volatility.',
   },
   {
-    id: 'lth-mvrv', pe: 1, src: 'lth-realized-price', name: 'Price ÷ LTH Realized Price', short: 'LTH-MVRV', group: 'On-chain valuation',
+    id: 'lth-mvrv', pe: 1, anchor: 'LTH realized price', src: 'lth-realized-price', name: 'Price ÷ LTH Realized Price', short: 'LTH-MVRV', group: 'On-chain valuation',
     value: d => r(d.price, d.lthRealizedPrice), dir: 1, log: true, top: null, bottom: 1, fmt: 'ratio', composite: true,
     desc: 'Price relative to the average cost basis of long-term holders (coins held > 155 days). Below 1, long-term holders are under water — historically rare and late in bear markets.',
   },
   {
-    id: 'cvdd', pe: 1, src: 'cvdd', name: 'Price ÷ CVDD', short: 'P/CVDD', group: 'On-chain valuation',
+    id: 'cvdd', pe: 1, anchor: 'CVDD', src: 'cvdd', name: 'Price ÷ CVDD', short: 'P/CVDD', group: 'On-chain valuation',
     value: d => (d.ratio > 0 ? 1 / d.ratio : NaN), dir: 1, log: true, top: 15, bottom: 1.25, fmt: 'ratio', composite: true,
     desc: 'Price relative to Cumulative Value-Days Destroyed, an on-chain price floor. CoinTH publishes floor ÷ price; it is inverted here so that high = hot, like every other ratio.',
   },
@@ -142,7 +144,7 @@ export const INDICATORS = [
     desc: 'Share of all coins whose last move was at a higher price. ≥ 50% = capitulation stress. History starts in 2022, so it cannot be backtested across cycles.',
   },
   {
-    id: 'prod-cost', pe: 1, from: '2014-07-01', src: 'production-cost', name: 'Price ÷ Production Cost', short: 'P/Cost', group: 'Miners',
+    id: 'prod-cost', pe: 1, anchor: 'Production cost', from: '2014-07-01', src: 'production-cost', name: 'Price ÷ Production Cost', short: 'P/Cost', group: 'Miners',
     value: d => (Number.isFinite(d.margin) ? d.margin + 1 : r(d.price, d.cost)), dir: 1, log: true, top: 4, bottom: 1, fmt: 'ratio', composite: true,
     desc: 'Price relative to the estimated all-in cost of mining one bitcoin (hashrate × electricity). Below 1, the average miner is unprofitable. Data before mid-2014 is dropped: the source cost estimate there is $0–13 per coin, which makes the ratio meaningless.',
   },
@@ -152,7 +154,7 @@ export const INDICATORS = [
     desc: "Miners' daily USD revenue ÷ its 365-day average. Halvings cut revenue in half overnight, so peaks shrink every cycle.",
   },
   {
-    id: 'mayer', pe: 1, src: 'mayer', name: 'Mayer Multiple', short: 'Mayer', group: 'Price & trend',
+    id: 'mayer', pe: 1, anchor: '200-day MA', src: 'mayer', name: 'Mayer Multiple', short: 'Mayer', group: 'Price & trend',
     value: d => d.mayer, dir: 1, log: true, top: 2.4, bottom: 0.8, fmt: 'ratio', composite: true,
     desc: 'Price ÷ 200-day moving average.',
   },
@@ -167,17 +169,17 @@ export const INDICATORS = [
     desc: '150-day EMA ÷ (0.745 × 471-day SMA). A cross below 1 has marked past bear-market bottoms. Bottom-only indicator.',
   },
   {
-    id: '2y-ma', pe: 1, src: '2y-ma', name: '2-Year MA Multiplier', short: '2Y MA', group: 'Price & trend',
+    id: '2y-ma', pe: 1, anchor: '2-year MA', src: '2y-ma', name: '2-Year MA Multiplier', short: '2Y MA', group: 'Price & trend',
     value: d => r(d.price, d.ma2y), dir: 1, log: true, top: 5, bottom: 1, fmt: 'ratio', composite: true,
     desc: 'Price ÷ 2-year moving average. Classic rule: below 1 = accumulate, above 5 = sell.',
   },
   {
-    id: '4y-ma', pe: 1, src: '4y-ma', name: '4-Year MA Multiple', short: '4Y MA', group: 'Price & trend',
+    id: '4y-ma', pe: 1, anchor: '4-year MA', src: '4y-ma', name: '4-Year MA Multiple', short: '4Y MA', group: 'Price & trend',
     value: d => d.multiple, dir: 1, log: true, top: 3.5, bottom: 1, fmt: 'ratio', composite: true,
     desc: 'Price ÷ 4-year (one full cycle) moving average.',
   },
   {
-    id: 'ahr999', pe: 2, src: 'ahr999', name: 'AHR999', short: 'AHR999', group: 'Price & trend',
+    id: 'ahr999', pe: 2, anchor: 'AHR999 base', src: 'ahr999', name: 'AHR999', short: 'AHR999', group: 'Price & trend',
     value: d => d.ahr999, dir: 1, log: true, top: 4, bottom: 0.45, fmt: 'ratio', composite: true,
     desc: 'Price ÷ 200-day cost-average × price ÷ power-law growth value. Below 0.45 = classic bottom-fishing zone.',
   },
