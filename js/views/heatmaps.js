@@ -466,7 +466,7 @@ const pCol = p => (!fin(p) ? null : mix(MIDC(), POS, Math.min(1, Math.max(0, -Ma
 const hlTxt = hl => (hl === Infinity ? 'never' : !fin(hl) ? '—' : hl * 7 >= 365 ? (hl * 7 / 365).toFixed(1) + ' years' : Math.round(hl * 7) + ' days');
 function drawCoint(main, M) {
   const K = memo(M, 'coi', () => cointMatrix(M)), S = K.series, n = S.length, host = main.querySelector('#hm-coi');
-  const cell = Math.max(44, Math.min(84, Math.floor(((host.clientWidth || 900) - 150) / n)));
+  const cell = Math.max(44, Math.min(160, Math.floor(((host.clientWidth || 900) - 152) / n)));
   heatGrid(host, {
     rows: S.map((s, a) => ({ label: s.name, bold: a === 0 })), cols: S.map(s => ({ label: s.short })),
     labelW: 150, rowH: 30, cellW: cell, headH: 30, font: 11,
@@ -492,12 +492,10 @@ function drawCoint(main, M) {
   for (let a = 1; a < n; a++) for (let b = a + 1; b < n; b++) { const u = K.cells[a][b], v = K.cells[b][a]; if (u && v && u.p < 0.05 && v.p < 0.05) both.push(`${esc(S[a].short)} ~ ${esc(S[b].short)}`); }
   const stat = S.map((s, a) => ({ s, A: K.own[a] })).filter(o => o.A && o.A.p < 0.05);
   main.querySelector('#ins-coi').innerHTML = [
-    tied.length ? `Price is cointegrated with <b>${tied.map(o => `${esc(o.s.name)}</b> (p ${pTxt(o.c.p)}, β ${o.c.beta.toFixed(2)}, gap half-life ${hlTxt(o.c.halfLife)})`).join(', <b>')}.` : 'Price is not cointegrated with any anchor at 5%.',
-    loose.length ? `Not tied at 5%: ${loose.map(o => `${esc(o.s.name)} (p ${pTxt(o.c.p)})`).join(', ')}. Ratios on these anchors have no fixed centre, which is one reason their peaks shrink from cycle to cycle.` : null,
-    both.length ? `Tied in both directions: ${both.slice(0, 6).join(', ')}${both.length > 6 ? ` and ${both.length - 6} more` : ''}.` : null,
-    'Moving averages are built from price itself, so part of their tie is mechanical. Realized price, LTH realized price, CVDD and production cost come from separate data (on-chain or mining), so a tie there is the more meaningful result.',
-    stat.length ? `Caution: ${stat.map(o => esc(o.s.name)).join(', ')} ${stat.length === 1 ? 'itself looks' : 'themselves look'} stationary on a plain ADF test (p < 0.05). For ln price that comes from growth slowing as it rose, not from mean reversion, but it weakens the Engle-Granger assumptions.` : null,
-    `About ${Math.round(Math.max(...P.map(o => o.c.n)) / 208)} halving cycles of weekly data: few independent swings, so these p-values are rough.`,
+    tied.length ? `Price is cointegrated with ${tied.map(o => `<b>${esc(o.s.name)}</b> (p ${pTxt(o.c.p)}, gap half-life ${hlTxt(o.c.halfLife)})`).join(', ')}.` : 'Price is not cointegrated with any anchor at 5%.',
+    loose.length ? `Not tied at 5%: ${loose.map(o => `${esc(o.s.name)} (p ${pTxt(o.c.p)})`).join(', ')}. Ratios on these have no fixed centre, one reason their peaks shrink from cycle to cycle.` : null,
+    `${both.length} anchor pairs are tied in both directions. Moving averages are built from price, so their ties are partly mechanical; realized price, LTH realized price, CVDD and production cost are separate data, so a tie there means more.`,
+    `${stat.length ? `${stat.map(o => esc(o.s.name)).join(' and ')} already ${stat.length === 1 ? 'looks' : 'look'} stationary on a plain ADF test (for ln price, because growth slowed as it rose), which weakens the test's assumptions. ` : ''}About ${Math.round(Math.max(...P.map(o => o.c.n)) / 208)} cycles of weekly data: treat the p-values as rough.`,
   ].filter(Boolean).map(li).join('');
 }
 

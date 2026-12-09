@@ -37,12 +37,15 @@ export function renderRelation(el, M, ind) {
     read.push(`Today price is <b>${sgn(E.zNow)}σ</b> from the fitted relation (${usd(E.fitted, true)} implied, price ${(E.gapNow >= 0 ? '+' : '−') + Math.abs(E.gapNow * 100).toFixed(0)}% vs that).`);
   }
 
+  // Ratio indicators have a third chart, so the read-out sits under the charts; otherwise beside the table.
+  const readHtml = `<div class="note" style="margin-top:10px;line-height:1.5">${read.join(' ')}</div>`;
   el.innerHTML = `<div class="grid" style="grid-template-columns:minmax(0,1.6fr) minmax(380px,1fr)">
-    <div>
+    <div style="display:flex;flex-direction:column">
       ${E ? `<div class="kicker">Spread: ln price − (α + β · ln ${esc(E.anchor)}), in σ</div><div class="chart" style="height:220px"><canvas id="c-spr"></canvas></div>` : ''}
       <div class="kicker" style="margin-top:${E ? 12 : 0}px">Rolling ${ROLL_WEEKS}-week correlation of weekly changes with BTC</div><div class="chart" style="height:${E ? 150 : 220}px"><canvas id="c-rc"></canvas></div>
-      <div class="kicker" style="margin-top:12px">Lead / lag: correlation of ${esc(ind.short)}'s change with BTC's return k weeks later</div><div class="chart" style="height:170px"><canvas id="c-xc"></canvas></div>
+      <div class="kicker" style="margin-top:12px">Lead / lag: correlation of ${esc(ind.short)}'s change with BTC's return k weeks later</div><div class="chart" style="flex:1 1 170px;min-height:170px"><canvas id="c-xc"></canvas></div>
       <div class="legend" style="margin-top:8px"><span><i style="background:var(--accent)"></i>correlation</span><span><i style="background:var(--muted);opacity:.35"></i>±1.96/√n noise band</span>${E ? '<span><i class="dash" style="color:var(--muted)"></i>±1σ, ±2σ of the spread</span>' : ''}</div>
+      ${E ? readHtml : ''}
     </div>
     <div><div class="tbl-wrap compact"><table><thead><tr><th></th><th class="n">Value</th><th class="n"></th></tr></thead><tbody>
       ${row('Weekly samples', int(R.n), `${D[R.from].slice(0, 4)}–${D[R.to].slice(0, 4)}`)}
@@ -63,8 +66,8 @@ export function renderRelation(el, M, ind) {
         row('Spread today', `${sgn(E.zNow)}σ`, `implied ${usd(E.fitted, true)}`) +
         row(`ADF on ln ${esc(E.anchor)}`, pv(E.anchorAdf?.p), 'want ≥ 0.05') : ''}
     </tbody></table></div>
-    <div class="note" style="margin-top:8px;line-height:1.5">${read.join(' ')}</div>
-    <div class="note" style="margin-top:6px;line-height:1.5"><b>Caveats.</b> Weekly samples, about ${Math.round(R.n / 208)} halving cycles: these tests have little power and the p-values assume the relation stayed the same throughout. Levels of trending series are never correlated here, only changes, because two unrelated trends correlate by accident. ${E ? `Engle-Granger assumes both series are non-stationary; ln price itself scores p ${pv(R.price?.p)} only because its growth has slowed as it rose, not because it mean-reverts.` : ''}</div></div>
+    ${E ? '' : readHtml}
+    <div class="note" style="margin-top:10px;line-height:1.5"><b>Caveats.</b> Weekly samples, about ${Math.round(R.n / 208)} halving cycles: these tests have little power and the p-values assume the relation stayed the same throughout. Levels of trending series are never correlated here, only changes, because two unrelated trends correlate by accident. ${E ? `Engle-Granger assumes both series are non-stationary; ln price itself scores p ${pv(R.price?.p)} only because its growth has slowed as it rose, not because it mean-reverts.` : ''}</div></div>
   </div>`;
 
   const C = themeColors(), from = R.from, to = R.to;
